@@ -6,17 +6,33 @@ import plotly.express as px
 file_path = r"C:\Users\User\Desktop\infoviz\semesterprojekt\res\Verkehrsunfalldaten.csv"
 
 # Daten laden und bereinigen
+print("Lade die Datei...")
 data = pd.read_csv(file_path, delimiter=';')
+print("Erste 2 Zeilen der Rohdaten:")
+print(data.head(2))  # Zeigt die ersten 2 Zeilen der Daten
+
+# Latitude und Longitude bereinigen
+print("\nKonvertiere Latitude und Longitude...")
 data['Latitude'] = data['Latitude'].str.replace(',', '.').astype(float)
 data['Longitude'] = data['Longitude'].str.replace(',', '.').astype(float)
 
+print("Erste 2 Zeilen nach der Bereinigung:")
+print(data[['Latitude', 'Longitude']].head(2))  # Zeigt bereinigte Spalten
+
 # Mapping für Unfalltypen (leserlichere Darstellung)
+print("\nErstelle lesbare Labels für Unfalltypen...")
 unfalltyp_map = {
     1: "Fahrunfall", 2: "Abbiegeunfall", 3: "Einbiegen/Kreuzen-Unfall",
     4: "Überschreiten-Unfall", 5: "Ruhender Verkehr", 6: "Längsverkehr",
     7: "Sonstiger Unfall"
 }
 data['Unfalltyp_Label'] = data['Unfalltyp'].map(unfalltyp_map)
+print("Unfalltypen (erste 2 Einträge):")
+print(data[['Unfalltyp', 'Unfalltyp_Label']].head(2))  # Zeigt den Mapping-Erfolg
+
+# Überblick über die Datenstruktur
+print("\nDatenübersicht:")
+print(data.info())
 
 # Dash-App initialisieren
 app = Dash(__name__)
@@ -42,8 +58,10 @@ app.layout = html.Div([
 def update_heatmap(selected_types):
     # Filter anwenden
     if selected_types:
+        print(f"Filtere auf Unfalltypen: {selected_types}")
         filtered_data = data[data['Unfalltyp_Label'].isin(selected_types)]
     else:
+        print("Keine Filter angewendet. Zeige alle Daten.")
         filtered_data = data
 
     # Heatmap erstellen
@@ -66,4 +84,5 @@ def update_heatmap(selected_types):
 
 # Server starten
 if __name__ == '__main__':
+    print("\nStarte die Dash-App...")
     app.run_server(debug=True)
