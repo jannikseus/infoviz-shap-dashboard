@@ -228,12 +228,9 @@ def extend_main(data):
     plot_classification_probabilities(data)
     calculate_uncertainty(data)
 
-# Replace the existing main() with this
 def main():
-    # Load data
-    file_path = r"C:\Users\User\Downloads\Verkehrsunfalldaten.csv"
-    data = pd.read_csv(file_path, delimiter=';')
-    
+    data = pd.read_csv('../../../data/Verkehrsunfalldaten.csv', delimiter=';')
+
     # Convert decimal separators
     data = convert_german_decimal(data)
     
