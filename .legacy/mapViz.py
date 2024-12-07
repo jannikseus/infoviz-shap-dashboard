@@ -50,6 +50,7 @@ app.layout = html.Div([
     dcc.Graph(id='heatmap')
 ])
 
+
 # Callback für die interaktive Heatmap
 @app.callback(
     Output('heatmap', 'figure'),
@@ -81,6 +82,7 @@ def update_heatmap(selected_types):
         }
     )
     return fig
+
 
 # Server starten
 if __name__ == '__main__':
