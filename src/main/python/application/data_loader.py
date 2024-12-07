@@ -37,7 +37,6 @@ data['Datum'] = pd.to_datetime(data['Jahr'].astype(str) + '-' + data['Monat'].as
 logger.info("Datumsspalte (erste 2 Zeilen):")
 logger.info(data[['Jahr', 'Monat', 'Datum']].head(2))
 
-
 # Extract SHAP values and base value for Klasse 0
 shap_columns_klasse_0 = ['SHAP_0_IstRad', 'SHAP_0_IstPKW', 'SHAP_0_IstFuss',
                          'SHAP_0_IstKrad', 'SHAP_0_IstSonstig', 'SHAP_0_TagKategorie',
@@ -51,3 +50,9 @@ shap_values_klasse_0 = data[shap_columns_klasse_0]
 # Store feature names for Klasse 0
 feature_names_klasse_0 = [col.replace('SHAP_0_', '') for col in shap_columns_klasse_0]
 
+# App-Layout
+attributes = [
+    "IstRad", "IstPKW", "IstFuss", "IstKrad", "IstSonstig",
+    "TagKategorie", "Monat", "Stunde", "Unfallart", "Unfalltyp",
+    "Lichtverhältnisse", "Straßenverhältnisse", "Straßenart"
+]

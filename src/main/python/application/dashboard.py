@@ -1,91 +1,16 @@
-from dash import Dash, dcc, html, Input, Output
+from dash import Dash, Input, Output
 import plotly.express as px
 import logging.config
 import plotly.graph_objects as go
-import numpy as np
 
-from src.main.python.application.data_loader import data, base_values_klasse_0, shap_values_klasse_0, \
-    feature_names_klasse_0
+from src.main.python.application.dashboard_html import get_dashboard_html
+from src.main.python.application.data_loader import data
 
 logger = logging.getLogger('dashboard')
 
 # Dash-App initialisieren
 app = Dash()
-
-# App-Layout
-attributes = [
-    "IstRad", "IstPKW", "IstFuss", "IstKrad", "IstSonstig",
-    "TagKategorie", "Monat", "Stunde", "Unfallart", "Unfalltyp",
-    "Lichtverhältnisse", "Straßenverhältnisse", "Straßenart"
-]
-app.layout = html.Div([
-    html.H1("Dashboard: Verkehrsunfalldaten"),
-
-    # DatePickerRange für Zeitraum
-    dcc.DatePickerRange(
-        id='date-range-picker',
-        start_date=data['Datum'].min().date(),
-        end_date=data['Datum'].max().date(),
-        display_format='DD.MM.YYYY',
-        style={'margin-bottom': '20px'}
-    ),
-
-    # Dropdown für Unfalltypen
-    dcc.Dropdown(
-        id='unfalltyp-filter',
-        options=[{'label': label, 'value': label} for label in data['Unfalltyp_Label'].unique()],
-        placeholder="Wähle einen Unfalltyp aus",
-        multi=True,
-        style={'margin-bottom': '20px'}
-    ),
-
-    # Dropdown für Fahrzeugtypen
-    dcc.Dropdown(
-        id='vehicle-type-filter',
-        options=[
-            {'label': 'Fahrrad', 'value': 'IstRad'},
-            {'label': 'PKW', 'value': 'IstPKW'},
-            {'label': 'Fußgänger', 'value': 'IstFuss'},
-            {'label': 'Kraftrad', 'value': 'IstKrad'},
-            {'label': 'Sonstiges', 'value': 'IstSonstig'}
-        ],
-        placeholder="Wähle Fahrzeugtyp aus",
-        multi=True,
-        style={'margin-bottom': '20px'}
-    ),
-
-    # Heatmap anzeigen
-    dcc.Graph(id='heatmap'),
-    # SHAP Waterfall Section
-    html.H3("SHAP Waterfall Plot", style={'margin-top': '40px'}),
-    # Dropdown to select sample index
-    html.Div([
-        html.Label("Select Sample Index:", style={'font-weight': 'bold'}),
-        dcc.Dropdown(
-            id='sample-index-dropdown',
-            options=[{'label': f'Sample {i}', 'value': i} for i in range(len(data))],
-            placeholder="Select a sample index",
-            style={'width': '50%', 'margin-bottom': '20px'}
-        )
-    ], style={'text-align': 'center'}),
-
-    # Checklist to select features
-    html.Div([
-        html.Label("Select Features to Display:", style={'font-weight': 'bold'}),
-        dcc.Checklist(
-            id='feature-checklist',
-            options=[{'label': col, 'value': col} for col in attributes],
-            value=attributes,  # Default selected features
-            inline=True,
-            style={'margin-bottom': '20px'}
-        )
-    ], style={'text-align': 'center'}),
-
-    # SHAP waterfall plot
-    html.Div([
-        dcc.Graph(id='shap-waterfall')
-    ], style={'margin': '20px'}),
-])
+app.layout = get_dashboard_html()
 
 
 # Callback für die interaktive Heatmap mit Datumsauswahl und Fahrzeugtyp
