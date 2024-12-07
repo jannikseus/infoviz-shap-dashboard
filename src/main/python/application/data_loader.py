@@ -1,10 +1,10 @@
 import pandas as pd
-import logging
+import logging.config
 
 logger = logging.getLogger('dashboard')
 
 file_path = r"../../../../data/Verkehrsunfalldaten.csv"
-data = pd.read_csv(file_path, delimiter=';')
+data = pd.read_csv(file_path, delimiter=';', decimal=',')
 unfalltyp_map = {
     1: "Fahrunfall", 2: "Abbiegeunfall", 3: "Einbiegen/Kreuzen-Unfall",
     4: "Überschreiten-Unfall", 5: "Ruhender Verkehr", 6: "Längsverkehr",
@@ -16,11 +16,6 @@ unfalltyp_map = {
 logger.info("Lade die Datei...")
 logger.info("Erste 2 Zeilen der Rohdaten:")
 logger.info(data.head(2))  # Zeigt die ersten 2 Zeilen der Daten
-
-# Latitude und Longitude bereinigen
-logger.info("\nKonvertiere Latitude und Longitude...")
-data['Latitude'] = data['Latitude'].str.replace(',', '.').astype(float)
-data['Longitude'] = data['Longitude'].str.replace(',', '.').astype(float)
 
 logger.info("Erste 2 Zeilen nach der Bereinigung:")
 logger.info(data[['Latitude', 'Longitude']].head(2))  # Zeigt bereinigte Spalten
@@ -41,3 +36,18 @@ logger.info("\nUmwandlung der Datumsspalte...")
 data['Datum'] = pd.to_datetime(data['Jahr'].astype(str) + '-' + data['Monat'].astype(str) + '-01', errors='coerce')
 logger.info("Datumsspalte (erste 2 Zeilen):")
 logger.info(data[['Jahr', 'Monat', 'Datum']].head(2))
+
+
+# Extract SHAP values and base value for Klasse 0
+shap_columns_klasse_0 = ['SHAP_0_IstRad', 'SHAP_0_IstPKW', 'SHAP_0_IstFuss',
+                         'SHAP_0_IstKrad', 'SHAP_0_IstSonstig', 'SHAP_0_TagKategorie',
+                         'SHAP_0_Monat', 'SHAP_0_Stunde', 'SHAP_0_Unfallart',
+                         'SHAP_0_Unfalltyp', 'SHAP_0_Lichtverhältnisse',
+                         'SHAP_0_Straßenverhältnisse', 'SHAP_0_Straßenart']
+
+base_values_klasse_0 = data['Base-Value Klasse 0']
+shap_values_klasse_0 = data[shap_columns_klasse_0]
+
+# Store feature names for Klasse 0
+feature_names_klasse_0 = [col.replace('SHAP_0_', '') for col in shap_columns_klasse_0]
+
