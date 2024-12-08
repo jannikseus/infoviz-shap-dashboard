@@ -44,11 +44,10 @@ shap_columns_klasse_0 = ['SHAP_0_IstRad', 'SHAP_0_IstPKW', 'SHAP_0_IstFuss',
                          'SHAP_0_Unfalltyp', 'SHAP_0_Lichtverhältnisse',
                          'SHAP_0_Straßenverhältnisse', 'SHAP_0_Straßenart']
 
-base_values_klasse_0 = data['Base-Value Klasse 0']
-shap_values_klasse_0 = data[shap_columns_klasse_0]
 
-# Store feature names for Klasse 0
-feature_names_klasse_0 = [col.replace('SHAP_0_', '') for col in shap_columns_klasse_0]
+shap_classes = ['Base-Value Klasse 0', 'Base-Value Klasse 1', 'Base-Value Klasse 2']
+
+
 
 # App-Layout
 attributes = [

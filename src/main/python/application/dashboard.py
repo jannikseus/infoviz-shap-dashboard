@@ -64,9 +64,10 @@ def update_heatmap(selected_types, selected_vehicle_types, start_date, end_date)
 @app.callback(
     Output('shap-waterfall', 'figure'),
     [Input('sample-index-dropdown', 'value'),
-     Input('feature-checklist', 'value')]  # Ensure feature-checklist is passed as input
+     Input('shap-target-dropdown', 'value'),
+     Input('feature-dropdown', 'value')]  # Ensure feature-checklist is passed as input
 )
-def update_shap_waterfall(sample_index, selected_features):
+def update_shap_waterfall(sample_index, target_class, selected_features):
     """
     Callback to update the SHAP waterfall plot based on the selected sample and filtered features.
     """
@@ -75,8 +76,8 @@ def update_shap_waterfall(sample_index, selected_features):
 
     # Get the SHAP values and base value for the selected sample
     row = data.iloc[sample_index]
-    shap_values = [row[f"SHAP_0_{col}"] for col in selected_features]
-    base_value = row["Base-Value Klasse 0"]
+    shap_values = [row[f"SHAP_{target_class}_{col}"] for col in selected_features]
+    base_value = row[target_class]
 
     # Compute cumulative values for SHAP waterfall (base + incremental changes)
     cumulative_values = [base_value]
@@ -100,7 +101,8 @@ def update_shap_waterfall(sample_index, selected_features):
             y0=min(base, end),  # Rectangle bottom (smallest y-value)
             y1=max(base, end),  # Rectangle top (largest y-value)
             fillcolor=color,
-            line=dict(color=color)
+            line=dict(color=color),
+            layer='between'
         )
 
         # Triangle (roof of the house)
@@ -125,13 +127,14 @@ def update_shap_waterfall(sample_index, selected_features):
         mode="markers+text",
         text=[f"{val:.2f}" for val in cumulative_values],
         textposition="top center",
+        textfont={'shadow':'auto'},
         marker=dict(size=1, color='rgba(0,0,0,0)'),  # Make the markers invisible
         showlegend=False
     ))
 
     # Update layout for readability
     fig.update_layout(
-        title=f"SHAP Waterfall Plot for Sample {sample_index}",
+        title=f"SHAP Waterfall Plot for Sample {sample_index} and target class {target_class}",
         xaxis=dict(
             title="Features",
             tickvals=list(range(len(selected_features))),
