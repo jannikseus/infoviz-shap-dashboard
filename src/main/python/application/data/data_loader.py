@@ -3,7 +3,8 @@ import logging.config
 
 logger = logging.getLogger('dashboard')
 
-file_path = r"../../../../data/Verkehrsunfalldaten.csv"
+file_path = r"data/Verkehrsunfalldaten.csv"
+
 data = pd.read_csv(file_path, delimiter=';', decimal=',')
 unfalltyp_map = {
     1: "Fahrunfall", 2: "Abbiegeunfall", 3: "Einbiegen/Kreuzen-Unfall",

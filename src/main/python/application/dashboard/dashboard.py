@@ -3,8 +3,8 @@ import plotly.express as px
 import logging.config
 import plotly.graph_objects as go
 
-from src.main.python.application.dashboard_html import get_dashboard_html
-from src.main.python.application.data_loader import data
+from src.main.python.application.html.dashboard_html import get_dashboard_html
+from src.main.python.application.data.data_loader import data
 
 logger = logging.getLogger('dashboard')
 
