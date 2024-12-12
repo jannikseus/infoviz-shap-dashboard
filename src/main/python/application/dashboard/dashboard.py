@@ -60,7 +60,7 @@ def update_heatmap(selected_types, selected_vehicle_types, start_date, end_date)
     )
     return fig
 
-
+# JANNIK
 @app.callback(
     Output('shap-waterfall', 'figure'),
     [Input('sample-index-dropdown', 'value'),
