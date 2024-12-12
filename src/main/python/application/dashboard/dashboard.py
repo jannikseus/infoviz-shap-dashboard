@@ -145,3 +145,204 @@ def update_shap_waterfall(sample_index, target_class, selected_features):
     )
 
     return fig
+
+###### Ibrahim
+
+# Callback 1: Line Chart for Hourly Accidents
+@app.callback(
+    Output('line-chart-hourly', 'figure'),
+    [Input('day-type-dropdown', 'value')]
+)
+def update_line_chart_hourly(day_type):
+    filtered_data = data[data['TagKategorie'] == day_type]
+    hourly_data = filtered_data.groupby('Stunde').size().reset_index(name='counts')
+    fig = px.line(hourly_data, x='Stunde', y='counts', title="Unfälle pro Stunde")
+    return fig
+
+# Callback 2: Bar Chart for Vehicle Type per Month with Year filter
+@app.callback(
+    Output('bar-chart-vehicle-monthly', 'figure'),
+    [Input('year-dropdown', 'value')]
+)
+def update_bar_chart_vehicle_monthly(selected_year):
+    vehicle_columns = ['IstPKW', 'IstRad', 'IstKrad', 'IstFuss', 'IstSonstig']
+    filtered_data = data[data['Jahr'] == selected_year]
+    monthly_data = filtered_data.groupby('Monat')[vehicle_columns].sum().reset_index()
+    fig = px.bar(
+        monthly_data,
+        x='Monat',
+        y=vehicle_columns,
+        title=f"Unfälle pro Monat nach Fahrzeugtyp im Jahr {selected_year}",
+        labels={'value': 'Anzahl der Unfälle', 'variable': 'Fahrzeugtyp'},
+        barmode='group'
+    )
+    return fig
+
+# Callback 4: Heatmap for Accidents by Hour and Type
+@app.callback(
+    Output('heatmap-hour-type', 'figure'),
+    [Input('heatmap-hour-type-container', 'children')]
+)
+def update_heatmap_hour_type(_):
+    # تجميع البيانات حسب الساعة والنوع مع حساب عدد الحوادث
+    heatmap_data = data.groupby(['Stunde', 'Unfallart']).size().reset_index(name='counts')
+
+    # التأكد من أن أنواع الحوادث تظهر بشكل منفصل
+    heatmap_data['Unfallart'] = heatmap_data['Unfallart'].astype(str)  # تحويل الأنواع إلى نصوص إذا لزم الأمر
+
+    # إنشاء الخريطة الحرارية
+    fig = px.density_heatmap(
+        heatmap_data,
+        x='Stunde',
+        y='Unfallart',
+        z='counts',
+        title="Heatmap der Vorfälle nach Stunde und Art",
+        color_continuous_scale='Viridis',
+        category_orders = {"Unfallart": [str(i) for i in reversed(range(10))]}  # الترتيب من 0 إلى 9 تصاعديًا من الأسفل
+
+    )
+    return fig
+
+
+# Callback 5: Bar Chart for Accidents by Type per Month with Year filter
+@app.callback(
+    Output('bar-chart-type-monthly', 'figure'),
+    [Input('year-dropdown-type', 'value')]
+)
+def update_bar_chart_type_monthly(selected_year):
+    type_monthly_data = data[data['Jahr'] == selected_year].groupby(['Monat', 'Unfalltyp']).size().reset_index(name='counts')
+    fig = px.bar(
+        type_monthly_data,
+        x='Monat',
+        y='counts',
+        color='Unfalltyp',
+        title=f"Unfälle pro Monat nach Unfalltyp im Jahr {selected_year}"
+    )
+    return fig
+
+# Callback 6: Pie Chart for Distribution of Accidents by Severity with Year and Month filter
+@app.callback(
+    Output('pie-chart-severity', 'figure'),
+    [Input('year-dropdown-severity', 'value'),
+     Input('month-dropdown-severity', 'value')]
+)
+def update_pie_chart_severity(selected_year, selected_month):
+    # قيم افتراضية للسنة والشهر
+    if selected_year is None:
+        selected_year = 2022
+    if selected_month is None:
+        selected_month = 9
+
+    # تصفية البيانات بناءً على السنة والشهر المحددين
+    severity_data = data[(data['Jahr'] == selected_year) & (data['Monat'] == selected_month)]
+
+    # عد القيم حسب "Unfallklasse Wahr"
+    severity_data = severity_data['Unfallklasse Wahr'].value_counts().reset_index()
+    severity_data.columns = ['Severity', 'Count']
+
+    # قاموس يربط الأرقام بالنصوص
+    severity_labels = {
+        0: "Unfall mit Getöteten",
+        1: "Unfall mit Schwerverletzten",
+        2: "Unfall mit Leichtverletzten"
+    }
+
+    # استبدال الأرقام بالنصوص
+    severity_data['Severity'] = severity_data['Severity'].map(severity_labels)
+
+    # إنشاء الرسم البياني
+    fig = px.pie(
+        severity_data,
+        names='Severity',
+        values='Count',
+        title=f"Verteilung der Unfallschwere im Monat {selected_month} und Jahr {selected_year}"
+    )
+
+    # تخصيص المظهر ومحتوى الـ hover
+    fig.update_traces(
+        textinfo="percent+label",
+        marker=dict(colors=['blue', 'orange', 'red']),
+        showlegend=True,
+        hovertemplate="<b>%{label}</b>: %{percent} <br> Anzahl: %{value}"
+    )
+
+    return fig
+
+
+# Callback 7: Scatter Plot for Correlation between Lighting, Road Conditions, and Accident Type (without filter)
+@app.callback(
+    Output('scatter-speed-accidents', 'figure'),
+    [Input('year-dropdown-speed', 'value')]
+)
+def update_scatter_speed_accidents(selected_year):
+    filtered_data = data[data['Jahr'] == selected_year]
+    fig = px.scatter(
+        filtered_data,
+        x='Lichtverhältnisse',
+        y='Straßenverhältnisse',
+        color='Unfalltyp',
+        title="Korrelation zwischen Lichtverhältnissen, Straßenverhältnissen und Unfalltyp",
+        labels={'Lichtverhältnisse': 'Lichtverhältnisse', 'Straßenverhältnisse': 'Straßenverhältnisse'}
+    )
+    return fig
+
+# Callback 8: Pie Chart for Accident Types by Year (monthly)
+@app.callback(
+    Output('pie-chart-monthly', 'figure'),
+    [Input('year-dropdown-monthly', 'value')]
+)
+def update_pie_chart_monthly(selected_year):
+    # البيانات الشهرية للسنة المختارة
+    monthly_data = data[data['Jahr'] == selected_year]
+
+    # قاموس لتغيير القيم الرقمية إلى نصوص توضيحية
+    accident_type_mapping = {
+        1: 'Zusammenstoß mit anfahrendem/anhaltendem/ruhendem Fahrzeug',
+        2: 'Zusammenstoß mit vorausfahrendem/wartendem Fahrzeug',
+        3: 'Zusammenstoß mit seitlich in gleicher Richtung fahrendem Fahrzeug',
+        4: 'Zusammenstoß mit entgegenkommendem Fahrzeug',
+        5: 'Zusammenstoß mit einbiegendem/kreuzendem Fahrzeug',
+        6: 'Zusammenstoß zwischen Fahrzeug und Fußgänger',
+        7: 'Aufprall auf Fahrbahnhindernis',
+        8: 'Abkommen von Fahrbahn nach rechts',
+        9: 'Abkommen von Fahrbahn nach links',
+        0: 'Unfall anderer Art'
+    }
+
+    # استبدال القيم الرقمية بالنصوص
+    monthly_data['Unfallart'] = monthly_data['Unfallart'].map(accident_type_mapping)
+
+    # حساب أنواع الحوادث
+    accident_types = monthly_data['Unfallart'].value_counts().reset_index()
+    accident_types.columns = ['Accident Type', 'Count']
+
+    # إنشاء المخطط الدائري
+    fig = px.pie(
+        accident_types,
+        names='Accident Type',
+        values='Count',
+        title=f"Unfallarten im Jahr {selected_year}"
+    )
+
+    return fig
+
+
+# Callback 9: Pie Chart for Accident Types by Weekday (monthly/year filter)
+@app.callback(
+    Output('pie-chart-weekly', 'figure'),
+    [Input('year-month-dropdown', 'value')]
+)
+def update_pie_chart_weekly(selected_year_month):
+    if selected_year_month:
+        selected_year, selected_month = map(int, selected_year_month.split('-'))
+        filtered_data = data[(data['Jahr'] == selected_year) & (data['Monat'] == selected_month)]
+        accidents_by_day = filtered_data.groupby('TagKategorie').size().reset_index(name='counts')
+        accidents_by_day['TagKategorie'] = accidents_by_day['TagKategorie'].map({0: 'Feiertag', 1: 'Werktag'})
+        fig = px.pie(
+            accidents_by_day,
+            values='counts',
+            names='TagKategorie',
+            title=f"Unfälle nach Wochentagen im {selected_year}-{selected_month}"
+        )
+        return fig
+    return {}

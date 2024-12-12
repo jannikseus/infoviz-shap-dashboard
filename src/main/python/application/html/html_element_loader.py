@@ -37,3 +37,57 @@ dropdown_select_features = html.Div([
         placeholder="Select features"
     ),
 ])
+
+line_chart_accidents_per_hour = html.Div(
+    [html.Label("Wählen Sie die Art des Tages:"), dcc.Dropdown(id='day-type-dropdown', options=[
+        {'label': 'Feiertag', 'value': 0}, {'label': 'Werktag', 'value': 1}], value=1)])
+bar_chart_accidents_by_vehicle = html.Div([html.Label("Wählen Sie das Jahr:"), dcc.Dropdown(id='year-dropdown',
+                                                                                            options=[
+                                                                                                {'label': str(year),
+                                                                                                 'value': year} for
+                                                                                                year in
+                                                                                                range(2016, 2023)],
+                                                                                            value=2020), ],
+                                          style={'width': '48%', 'display': 'inline-block'})
+bar_chart_accidents_by_type = html.Div([html.Label("Wählen Sie das Jahr:"), dcc.Dropdown(id='year-dropdown-type',
+                                                                                         options=[{'label': str(year),
+                                                                                                   'value': year} for
+                                                                                                  year in
+                                                                                                  range(2016, 2023)],
+                                                                                         value=2020)])
+pie_chart_accidents_dist = html.Div([html.Label("Wählen Sie das Jahr:"), dcc.Dropdown(id='year-dropdown-severity',
+                                                                                      options=[{'label': str(year),
+                                                                                                'value': year} for
+                                                                                               year in
+                                                                                               range(2016, 2023)],
+                                                                                      value=2020),
+                                     html.Label("Wählen Sie den Monat:"), dcc.Dropdown(id='month-dropdown-severity',
+                                                                                       options=[{'label': str(month),
+                                                                                                 'value': month} for
+                                                                                                month in range(1, 13)],
+                                                                                       value=1), ])
+scatter_plot_correlations = html.Div([html.Label("Wählen Sie das Jahr:"), dcc.Dropdown(id='year-dropdown-speed',
+                                                                                       options=[{'label': str(year),
+                                                                                                 'value': year} for
+                                                                                                year in
+                                                                                                range(2016, 2023)],
+                                                                                       value=2020), ],
+                                     style={'width': '48%', 'display': 'inline-block'})
+pie_chart_accident_types_by_year = html.Div(
+    [html.Label("Wählen Sie das Jahr für Unfallarten:"), dcc.Dropdown(id='year-dropdown-monthly',
+                                                                      options=[{'label': str(year),
+                                                                                'value': year} for year
+                                                                               in sorted(
+                                                                              data['Jahr'].unique())],
+                                                                      value=
+                                                                      sorted(data['Jahr'].unique())[0])])
+pie_chart_accident_types_by_day = html.Div([
+    html.Label("Wählen Sie das Jahr und den Monat für Wochentagsverteilung:"),
+    dcc.Dropdown(
+        id='year-month-dropdown',
+        options=[{'label': f"{year}-{month}", 'value': f"{year}-{month}"} for year in
+                 sorted(data['Jahr'].unique())
+                 for month in range(1, 13)],
+        value='2020-1'  # Default value (January 2020)
+    )
+])
