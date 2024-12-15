@@ -59,7 +59,30 @@ def update_heatmap(selected_types, selected_vehicle_types, start_date, end_date)
         }
     )
     return fig
-
+@app.callback(
+    Output('pie-chart', 'figure'),
+    Input('heatmap', 'selectedData')
+)
+def update_pie_chart(selectedData):
+    if selectedData is None:
+        return px.pie(
+            values=[1], names=["Bitte wähle Punkte aus"],
+            title="Keine Auswahl getroffen"
+        )
+    
+    # Extrahiert die Indizes der ausgewählten Punkte
+    points = selectedData['points']
+    indices = [point['pointIndex'] for point in points]
+    selected_rows = data.iloc[indices]
+    
+    # Tortendiagramm für Unfalltypen erstellen
+    fig = px.pie(
+        selected_rows,
+        names='Unfalltyp_Label',
+        title="Verteilung der Unfalltypen in der Auswahl",
+        hole=0.3  # Für ein Donut-Chart
+    )
+    return fig
 
 @app.callback(
     Output('shap-waterfall', 'figure'),

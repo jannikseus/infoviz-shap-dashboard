@@ -1,14 +1,13 @@
-from dash import dcc, html
+from dash import Dash, dcc, html
 
 from src.main.python.application.html.html_element_loader import date_picker_range, dropdown_crash_types, \
-    dropdown_car_types, \
-    dropdown_shap_class, dropdown_sample_index, dropdown_select_features, line_chart_accidents_per_hour, \
-    bar_chart_accidents_by_vehicle, bar_chart_accidents_by_type, pie_chart_accidents_dist, scatter_plot_correlations, \
-    pie_chart_accident_types_by_year, pie_chart_accident_types_by_day
+    dropdown_car_types, dropdown_shap_class, dropdown_sample_index, dropdown_select_features, \
+    line_chart_accidents_per_hour, bar_chart_accidents_by_vehicle, bar_chart_accidents_by_type, \
+    pie_chart_accidents_dist, scatter_plot_correlations, pie_chart_accident_types_by_year, \
+    pie_chart_accident_types_by_day
 
 
 def get_dashboard_html():
-
     return html.Div([
         html.H1("Dashboard: Verkehrsunfalldaten"),
 
@@ -23,6 +22,8 @@ def get_dashboard_html():
 
         # Heatmap anzeigen
         dcc.Graph(id='heatmap'),
+
+        dcc.Graph(id = 'pie-chart'),
 
         # SHAP Waterfall Section
         html.H3("SHAP Waterfall Plot", style={'margin-top': '40px'}),
@@ -39,7 +40,7 @@ def get_dashboard_html():
             dcc.Graph(id='shap-waterfall')
         ], style={'margin': '20px'}),
 
-    #### IBRAHIM
+        # IBRAHIM Section
 
         # 1. Line Chart: Accidents by Hour
         line_chart_accidents_per_hour,
@@ -71,5 +72,15 @@ def get_dashboard_html():
         # 9. Pie Chart for Accident Types by Weekday (monthly/year filter)
         pie_chart_accident_types_by_day,
         dcc.Graph(id='pie-chart-weekly')
-
     ])
+
+
+# Dash App Initialization
+app = Dash(__name__)
+
+# Set the layout of the app using your function
+app.layout = get_dashboard_html()
+
+# Run the app
+if __name__ == '__main__':
+    app.run_server(debug=True)
