@@ -1,5 +1,6 @@
 from dash import Dash, Input, Output
 import plotly.express as px
+import pandas as pd
 import logging.config
 import plotly.graph_objects as go
 
@@ -159,36 +160,51 @@ def update_line_chart_hourly(day_type):
     fig = px.line(hourly_data, x='Stunde', y='counts', title="Unfälle pro Stunde")
     return fig
 
-# Callback 2: Bar Chart for Vehicle Type per Month with Year filter
+# Callback 2: Pie Chart for Accident Types by Weekday (monthly/year filter)
 @app.callback(
-    Output('bar-chart-vehicle-monthly', 'figure'),
-    [Input('year-dropdown', 'value')]
+    Output('pie-chart-weekly', 'figure'),
+    [Input('year-month-dropdown', 'value')]
 )
-def update_bar_chart_vehicle_monthly(selected_year):
-    vehicle_columns = ['IstPKW', 'IstRad', 'IstKrad', 'IstFuss', 'IstSonstig']
-    filtered_data = data[data['Jahr'] == selected_year]
-    monthly_data = filtered_data.groupby('Monat')[vehicle_columns].sum().reset_index()
-    fig = px.bar(
-        monthly_data,
-        x='Monat',
-        y=vehicle_columns,
-        title=f"Unfälle pro Monat nach Fahrzeugtyp im Jahr {selected_year}",
-        labels={'value': 'Anzahl der Unfälle', 'variable': 'Fahrzeugtyp'},
-        barmode='group'
-    )
-    return fig
+def update_pie_chart_weekly(selected_year_month):
+    if selected_year_month:
+        selected_year, selected_month = map(int, selected_year_month.split('-'))
+        filtered_data = data[(data['Jahr'] == selected_year) & (data['Monat'] == selected_month)]
+        accidents_by_day = filtered_data.groupby('TagKategorie').size().reset_index(name='counts')
+        accidents_by_day['TagKategorie'] = accidents_by_day['TagKategorie'].map({0: 'Feiertag', 1: 'Werktag'})
+        fig = px.pie(
+            accidents_by_day,
+            values='counts',
+            names='TagKategorie',
+            title=f"Unfälle nach Wochentagen im {selected_year}-{selected_month}"
+        )
+        return fig
+    return {}
 
-# Callback 4: Heatmap for Accidents by Hour and Type
+# Callback 3: Heatmap for Accidents by Hour and Type
 @app.callback(
     Output('heatmap-hour-type', 'figure'),
     [Input('heatmap-hour-type-container', 'children')]
 )
 def update_heatmap_hour_type(_):
+    # قاموس لتحويل الأرقام إلى الأسماء المقابلة
+    unfallart_names = {
+        1: "Zusammenstoß mit anfahrendem/anhaltendem/ruhendem Fahrzeug",
+        2: "Zusammenstoß mit vorausfahrendem/wartendem Fahrzeug",
+        3: "Zusammenstoß mit seitlich in gleicher Richtung fahrendem Fahrzeug",
+        4: "Zusammenstoß mit entgegenkommendem Fahrzeug",
+        5: "Zusammenstoß mit einbiegendem/kreuzendem Fahrzeug",
+        6: "Zusammenstoß zwischen Fahrzeug und Fußgänger",
+        7: "Aufprall auf Fahrbahnhindernis",
+        8: "Abkommen von Fahrbahn nach rechts",
+        9: "Abkommen von Fahrbahn nach links",
+        0: "Unfall anderer Art"
+    }
+
     # تجميع البيانات حسب الساعة والنوع مع حساب عدد الحوادث
     heatmap_data = data.groupby(['Stunde', 'Unfallart']).size().reset_index(name='counts')
 
-    # التأكد من أن أنواع الحوادث تظهر بشكل منفصل
-    heatmap_data['Unfallart'] = heatmap_data['Unfallart'].astype(str)  # تحويل الأنواع إلى نصوص إذا لزم الأمر
+    # تحويل "Unfallart" إلى الأسماء المقابلة باستخدام القاموس
+    heatmap_data['Unfallart'] = heatmap_data['Unfallart'].map(unfallart_names)
 
     # إنشاء الخريطة الحرارية
     fig = px.density_heatmap(
@@ -197,14 +213,58 @@ def update_heatmap_hour_type(_):
         y='Unfallart',
         z='counts',
         title="Heatmap der Vorfälle nach Stunde und Art",
-        color_continuous_scale='Viridis',
-        category_orders = {"Unfallart": [str(i) for i in reversed(range(10))]}  # الترتيب من 0 إلى 9 تصاعديًا من الأسفل
-
+        color_continuous_scale='Viridis'
     )
+
     return fig
 
 
-# Callback 5: Bar Chart for Accidents by Type per Month with Year filter
+# Callback 4: Parallel Coordinates Plot
+@app.callback(
+    Output('parallel-coords-plot', 'figure'),
+    [Input('parallel-coords-columns', 'value')]
+)
+def update_parallel_coordinates(selected_columns):
+    if not selected_columns or len(selected_columns) < 2:
+        return {}  # Return an empty figure if less than 2 columns are selected
+
+    # Create Parallel Coordinates Plot using Plotly
+    fig = px.parallel_coordinates(
+        data[selected_columns],
+        color='Unsicherheits-Score',  # Assuming 'Unsicherheits-Score' for coloring
+        color_continuous_scale=px.colors.diverging.Tealrose,
+        labels={col: col for col in selected_columns},
+        title="Parallel Coordinates Plot der gewählten Spalten"
+    )
+    return fig
+
+# Callback 5: Confusion Matrix Heatmap for 'Unfallklasse Wahr' vs 'Unfallklasse Bestimmt'
+@app.callback(
+    Output('confusion-matrix-heatmap', 'figure'),  # الإخراج لرسم heatmap
+    [Input('confusion-matrix-heatmap', 'id')]  # مجرد مدخل وهمي لتشغيل callback
+)
+def update_confusion_matrix(_):
+    # إنشاء مصفوفة الارتباك بين 'Unfallklasse Wahr' و 'Unfallklasse Bestimmt'
+    confusion_matrix = pd.crosstab(data['Unfallklasse Wahr'], data['Unfallklasse Bestimmt'])
+
+    # إنشاء خريطة حرارية باستخدام Plotly Express
+    fig = px.imshow(confusion_matrix,
+                    labels=dict(x="Unfallklasse Bestimmt", y="Unfallklasse Wahr", color="Anzahl"),
+                    title="Confusion Matrix zwischen 'Unfallklasse Wahr' und 'Unfallklasse Bestimmt'",
+                    color_continuous_scale="Blues")
+
+    # تخصيص المحور العمودي لعرض 0 و 1 و 2 فقط
+    fig.update_yaxes(
+        tickmode='array',  # تحديد طريقة عرض العلامات
+        tickvals=[0, 1, 2],  # القيم التي تريد عرضها على المحور العمودي
+        ticktext=['0', '1', '2']  # النص الذي سيظهر بجانب القيم
+    )
+
+
+    return fig
+
+
+# Callback 6: Bar Chart for Accidents by Type per Month with Year filter
 @app.callback(
     Output('bar-chart-type-monthly', 'figure'),
     [Input('year-dropdown-type', 'value')]
@@ -220,7 +280,7 @@ def update_bar_chart_type_monthly(selected_year):
     )
     return fig
 
-# Callback 6: Pie Chart for Distribution of Accidents by Severity with Year and Month filter
+# Callback 7: Pie Chart for Distribution of Accidents by Severity with Year and Month filter
 @app.callback(
     Output('pie-chart-severity', 'figure'),
     [Input('year-dropdown-severity', 'value'),
@@ -269,24 +329,27 @@ def update_pie_chart_severity(selected_year, selected_month):
     return fig
 
 
-# Callback 7: Scatter Plot for Correlation between Lighting, Road Conditions, and Accident Type (without filter)
+# Callback 8: Bar Chart for Vehicle Type per Month with Year filter
 @app.callback(
-    Output('scatter-speed-accidents', 'figure'),
-    [Input('year-dropdown-speed', 'value')]
+    Output('bar-chart-vehicle-monthly', 'figure'),
+    [Input('year-dropdown', 'value')]
 )
-def update_scatter_speed_accidents(selected_year):
+def update_bar_chart_vehicle_monthly(selected_year):
+    vehicle_columns = ['IstPKW', 'IstRad', 'IstKrad', 'IstFuss', 'IstSonstig']
     filtered_data = data[data['Jahr'] == selected_year]
-    fig = px.scatter(
-        filtered_data,
-        x='Lichtverhältnisse',
-        y='Straßenverhältnisse',
-        color='Unfalltyp',
-        title="Korrelation zwischen Lichtverhältnissen, Straßenverhältnissen und Unfalltyp",
-        labels={'Lichtverhältnisse': 'Lichtverhältnisse', 'Straßenverhältnisse': 'Straßenverhältnisse'}
+    monthly_data = filtered_data.groupby('Monat')[vehicle_columns].sum().reset_index()
+    fig = px.bar(
+        monthly_data,
+        x='Monat',
+        y=vehicle_columns,
+        title=f"Unfälle pro Monat nach Fahrzeugtyp im Jahr {selected_year}",
+        labels={'value': 'Anzahl der Unfälle', 'variable': 'Fahrzeugtyp'},
+        barmode='group'
     )
     return fig
 
-# Callback 8: Pie Chart for Accident Types by Year (monthly)
+
+# Callback 9: Pie Chart for Accident Types by Year (monthly)
 @app.callback(
     Output('pie-chart-monthly', 'figure'),
     [Input('year-dropdown-monthly', 'value')]
@@ -325,24 +388,35 @@ def update_pie_chart_monthly(selected_year):
     )
 
     return fig
-
-
-# Callback 9: Pie Chart for Accident Types by Weekday (monthly/year filter)
+# Callback 10: Scatter Plot for Correlation between Lighting, Road Conditions, and Accident Type (without filter)
 @app.callback(
-    Output('pie-chart-weekly', 'figure'),
-    [Input('year-month-dropdown', 'value')]
+    Output('scatter-speed-accidents', 'figure'),
+    [Input('year-dropdown-speed', 'value')]
 )
-def update_pie_chart_weekly(selected_year_month):
-    if selected_year_month:
-        selected_year, selected_month = map(int, selected_year_month.split('-'))
-        filtered_data = data[(data['Jahr'] == selected_year) & (data['Monat'] == selected_month)]
-        accidents_by_day = filtered_data.groupby('TagKategorie').size().reset_index(name='counts')
-        accidents_by_day['TagKategorie'] = accidents_by_day['TagKategorie'].map({0: 'Feiertag', 1: 'Werktag'})
-        fig = px.pie(
-            accidents_by_day,
-            values='counts',
-            names='TagKategorie',
-            title=f"Unfälle nach Wochentagen im {selected_year}-{selected_month}"
-        )
-        return fig
-    return {}
+def update_scatter_speed_accidents(selected_year):
+    # تصفية البيانات للسنة المختارة
+    filtered_data = data[data['Jahr'] == selected_year]
+
+    # تصفية البيانات بحيث تكون قيم Lichtverhältnisse و Straßenverhältnisse فقط ضمن 0, 1, 2
+    filtered_data = filtered_data[(filtered_data['Lichtverhältnisse'].isin([0, 1, 2])) &
+                                  (filtered_data['Straßenverhältnisse'].isin([0, 1, 2]))]
+
+    # إنشاء المخطط المبعثر
+    fig = px.scatter(
+        filtered_data,
+        x='Lichtverhältnisse',
+        y='Straßenverhältnisse',
+        color='Unfalltyp',
+        title="Korrelation zwischen Lichtverhältnissen, Straßenverhältnissen und Unfalltyp",
+        labels={'Lichtverhältnisse': 'Lichtverhältnisse', 'Straßenverhältnisse': 'Straßenverhältnisse'}
+    )
+
+    # ضبط المحاور لعرض فقط القيم 0 و 1 و 2
+    fig.update_xaxes(tickvals=[0, 1, 2])
+    fig.update_yaxes(tickvals=[0, 1, 2])
+
+    # تكبير حجم الدوائر (markers)
+    fig.update_traces(marker=dict(size=15))  # تحديد حجم الدوائر، يمكنك تغيير الرقم 15 للحجم المطلوب
+
+    return fig
+
