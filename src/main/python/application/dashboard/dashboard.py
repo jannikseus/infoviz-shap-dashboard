@@ -15,14 +15,15 @@ app.layout = get_dashboard_html()
 
 # Color mapping to ensure consistent colors across visualizations
 color_mapping = {
-    "Fahrunfall": "blue",                 # Fahrunfall
-    "Abbiegeunfall": "red",               # Abbiegeunfall
-    "Einbiegen / Kreuzen-Unfall": "green",  # Einbiegen / Kreuzen-Unfall
-    "Überschreiten-Unfall": "orange",      # Überschreiten-Unfall
-    "Unfall durch ruhenden Verkehr": "purple", # Unfall durch ruhenden Verkehr
-    "Unfall im Längsverkehr": "cyan",      # Unfall im Längsverkehr
-    "sonstiger Unfall": "yellow"          # sonstiger Unfall
+    "Fahrunfall": "#1f77b4",               # Blue
+    "Abbiegeunfall": "#ff7f0e",             # Orange
+    "Einbiegen / Kreuzen-Unfall": "#2ca02c",  # Green
+    "Überschreiten-Unfall": "#d62728",      # Red
+    "Unfall durch ruhenden Verkehr": "#9467bd", # Purple
+    "Unfall im Längsverkehr": "#8c564b",    # Brown
+    "sonstiger Unfall": "#e377c2"           # Pink
 }
+
 
 # Callback für die interaktive Heatmap mit Datumsauswahl und Fahrzeugtyp
 @app.callback(
@@ -33,6 +34,10 @@ color_mapping = {
      Input('date-range-picker', 'end_date')]
 )
 def update_heatmap(selected_types, selected_vehicle_types, start_date, end_date):
+
+ 
+
+
     # Daten nach Zeitraum filtern
     filtered_data = data[(data['Datum'] >= start_date) & (data['Datum'] <= end_date)]
     logger.info(f"Zeitraum gefiltert von {start_date} bis {end_date}")
@@ -82,41 +87,59 @@ def update_heatmap(selected_types, selected_vehicle_types, start_date, end_date)
      Input('date-range-picker', 'end_date')]
 )
 def update_pie_chart(selectedData, selected_types, selected_vehicle_types, start_date, end_date):
-    # Filter the data similarly to the heatmap
+    # Filter the data based on date range
     filtered_data = data[(data['Datum'] >= start_date) & (data['Datum'] <= end_date)]
     
+    # Apply filters for accident types and vehicle types
     if selected_types:
         filtered_data = filtered_data[filtered_data['Unfalltyp_Label'].isin(selected_types)]
     
     if selected_vehicle_types:
         filtered_data = filtered_data[filtered_data[selected_vehicle_types].eq(1).any(axis=1)]
 
-    if selectedData is None:
-        # Display a default message if no data is selected
-        return px.pie(
-            values=[1], names=["Bitte wähle Punkte aus"],
-            title="Keine Auswahl getroffen"
+    # If no selection is made, show distribution of entire filtered dataset
+    if selectedData is None or 'points' not in selectedData or len(selectedData['points']) == 0:
+        accident_distribution = filtered_data['Unfalltyp_Label'].value_counts()
+        
+        fig = px.pie(
+            names=accident_distribution.index,
+            values=accident_distribution.values,
+            title=f"Verteilung der Unfalltypen (Gesamt: {len(filtered_data)})",
+            hole=0.3,
+            color_discrete_map=color_mapping
         )
+        return fig
 
-    # Extract indices of selected points
-    points = selectedData['points']
-    indices = [point['pointIndex'] for point in points]
+    # Extract latitude and longitude of selected points
+    selected_points = selectedData['points']
+    selected_lats = [point['lat'] for point in selected_points]
+    selected_lons = [point['lon'] for point in selected_points]
 
-    # Get selected rows based on indices
-    selected_rows = filtered_data.iloc[indices]
+    # Filter the data to include only the selected points
+    selected_rows = filtered_data[
+        (filtered_data['Latitude'].isin(selected_lats)) & 
+        (filtered_data['Longitude'].isin(selected_lons))
+    ]
 
     # Calculate the distribution of Unfalltyp_Label for the selected rows
     accident_distribution = selected_rows['Unfalltyp_Label'].value_counts()
+
+    # If no rows are selected, display a default pie chart
+    if accident_distribution.empty:
+        return px.pie(
+            values=[1], names=["Keine Auswahl"],
+            title="Keine Auswahl getroffen"
+        )
 
     # Create a pie chart for Unfalltyp_Label with color mapping
     fig = px.pie(
         names=accident_distribution.index,
         values=accident_distribution.values,
-        title="Verteilung der Unfalltypen in der Auswahl",
+        title=f"Verteilung der Unfalltypen in der Auswahl (Anzahl: {len(selected_rows)})",
         hole=0.3,  # For a donut chart
-        color=accident_distribution.index,  # Use the same color mapping
         color_discrete_map=color_mapping  # Apply the same color mapping for consistency
     )
+
     return fig
 
 #####################################################################
