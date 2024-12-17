@@ -5,6 +5,7 @@ from src.main.python.application.html.html_element_loader import date_picker_ran
     dropdown_shap_class, dropdown_sample_index, dropdown_select_features, line_chart_accidents_per_hour, \
     bar_chart_accidents_by_vehicle, bar_chart_accidents_by_type, pie_chart_accidents_dist, scatter_plot_correlations, \
     pie_chart_accident_types_by_year, pie_chart_accident_types_by_day, parallel_coordinates_plot,confusion_matrix_heatmap
+    #pie_chart_accidents_dist_unfallklasse
 
 
 def get_dashboard_html():
@@ -67,6 +68,13 @@ def get_dashboard_html():
         # 7. Pie Chart: Distribution of Accidents by Severity with Year and Month filter
         pie_chart_accidents_dist,
         dcc.Graph(id='pie-chart-severity'),
+        #
+        #  # 77. Pie Chart: Distribution of Accidents by Severity with Year and Month filter
+        #  pie_chart_accidents_dist_unfallklasse,
+        # dcc.Graph(id='pie-chart-unfallklasse'),  # عنصر الرسم البياني الجديد
+        # # dcc.Graph(id='pie-chart-severity'),
+
+
 
         # 8. Bar Chart: Accidents by Vehicle Type per Month with Year filter
         bar_chart_accidents_by_vehicle,
@@ -76,7 +84,7 @@ def get_dashboard_html():
         pie_chart_accident_types_by_year,
         dcc.Graph(id='pie-chart-monthly'),
 
-        # 10. Scatter Plot: Correlation between Lighting, Road Conditions, and Accident Type (without filter)
+        # 10. Scatter Plot: Correlation between Lighting, Road Conditions, and Accident Type
         scatter_plot_correlations,
         html.Div(id='scatter-speed-accidents-container', children=[dcc.Graph(id='scatter-speed-accidents')]),
 
