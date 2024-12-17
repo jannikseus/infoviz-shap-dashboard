@@ -95,7 +95,7 @@ bar_chart_accidents_by_type = html.Div([
 
         value=2020)])
 
-# 7. Pie Chart: Distribution of Accidents by Severity with Year and Month filter
+# 7. Pie Chart: Distribution of Accidents by Severity with Year and Month filter.
 pie_chart_accidents_dist = html.Div([
     html.Label("Wählen Sie das Jahr:"),
     dcc.Dropdown(

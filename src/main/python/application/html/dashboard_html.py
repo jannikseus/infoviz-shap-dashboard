@@ -76,7 +76,7 @@ def get_dashboard_html():
         pie_chart_accident_types_by_year,
         dcc.Graph(id='pie-chart-monthly'),
 
-        # 10. Scatter Plot: Correlation between Lighting, Road Conditions, and Accident Type (without filter)
+        # 10. Scatter Plot: Correlation between Lighting, Road Conditions, and Accident Type (without filter).
         scatter_plot_correlations,
         html.Div(id='scatter-speed-accidents-container', children=[dcc.Graph(id='scatter-speed-accidents')]),
 
