@@ -4,8 +4,7 @@ from src.main.python.application.html.html_element_loader import date_picker_ran
     dropdown_car_types, \
     dropdown_shap_class, dropdown_sample_index, dropdown_select_features, line_chart_accidents_per_hour, \
     bar_chart_accidents_by_vehicle, bar_chart_accidents_by_type, pie_chart_accidents_dist, scatter_plot_correlations, \
-    pie_chart_accident_types_by_year, pie_chart_accident_types_by_day, parallel_coordinates_plot, \
-    confusion_matrix_heatmap
+    pie_chart_accident_types_by_year, pie_chart_accident_types_by_day, parallel_coordinates_plot,confusion_matrix_heatmap
 
 
 def get_dashboard_html():
@@ -24,8 +23,6 @@ def get_dashboard_html():
 
         # Heatmap anzeigen
         dcc.Graph(id='heatmap'),
-
-        dcc.Graph(id = 'pie-chart'),
 
         # SHAP Waterfall Section
         html.H3("SHAP Waterfall Plot", style={'margin-top': '40px'}),
@@ -79,10 +76,8 @@ def get_dashboard_html():
         pie_chart_accident_types_by_year,
         dcc.Graph(id='pie-chart-monthly'),
 
-        # 10. Scatter Plot: Correlation between Lighting, Road Conditions, and Accident Type (without filter)
+        # 10. Scatter Plot: Correlation between Lighting, Road Conditions, and Accident Type (without filter).
         scatter_plot_correlations,
         html.Div(id='scatter-speed-accidents-container', children=[dcc.Graph(id='scatter-speed-accidents')]),
-        # 9. Pie Chart for Accident Types by Weekday (monthly/year filter)
-        pie_chart_accident_types_by_day,
-        dcc.Graph(id='pie-chart-weekly')
+
     ])

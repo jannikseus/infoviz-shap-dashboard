@@ -54,11 +54,13 @@ pie_chart_accident_types_by_day = html.Div([
     html.Label("Wählen Sie das Jahr und den Monat für Wochentagsverteilung:"),
     dcc.Dropdown(
         id='year-month-dropdown',
-        options=[{'label': f"{year}-{month}", 'value': f"{year}-{month}"} for year in
-                 sorted(data['Jahr'].unique())
+        options=[{'label': 'All', 'value': 'All'}] +
+                [{'label': f"{year}-{month}", 'value': f"{year}-{month}"}
+                 for year in sorted(data['Jahr'].unique())
                  for month in range(1, 13)],
-        value='2019-9' #default value
-    )
+        value='2019-9'  # القيمة الافتراضية
+
+)
 ])
 
 
@@ -88,37 +90,57 @@ bar_chart_accidents_by_type = html.Div([
     html.Label("Wählen Sie das Jahr:"),
     dcc.Dropdown(
         id='year-dropdown-type',
-        options=[{'label': str(year),
-                   'value': year}
-                 for year in range(2016, 2023)],
+        options=[{'label': 'All', 'value': 'All'}] + [{'label': str(year), 'value': year} for year in
+                                                      range(2016, 2023)],
+
         value=2020)])
 
-# 7. Pie Chart: Distribution of Accidents by Severity with Year and Month filter
+# 7. Pie Chart: Distribution of Accidents by Severity with Year and Month filter.
 pie_chart_accidents_dist = html.Div([
     html.Label("Wählen Sie das Jahr:"),
     dcc.Dropdown(
-                id='year-dropdown-severity',
-                options=[{'label': str(year),
-                          'value': year}
-                         for year in range(2016, 2023)],
-                value=2022),
+        id='year-dropdown-severity',
+        options=[{'label': 'All', 'value': 'All'}] + [{'label': str(year), 'value': year} for year in range(2016, 2023)],
+        value= 2022 ,  # القيمة الافتراضية هي '2022'
+        clearable=False  # يمنع إزالة الخيار المحدد
+    ),
     html.Label("Wählen Sie den Monat:"),
     dcc.Dropdown(
         id='month-dropdown-severity',
-        options=[{'label': str(month),
-                  'value': month}
-                 for month in range(1, 13)],
-        value=9), ])
+        options=[{'label': 'All', 'value': 'All'}] + [{'label': str(month), 'value': month} for month in range(1, 13)],
+        value=9,
+        clearable=False  # يمنع إزالة الخيار المحدد
+    )
+])
+
+# # 77. Pie Chart: Distribution of Accidents by Unfallklasse bestimmt
+# pie_chart_accidents_dist_unfallklasse = html.Div([
+#     html.Label("Wählen Sie die Unfallklasse:"),
+#     dcc.Dropdown(
+#         id='unfallklasse-dropdown',
+#         options=[{'label': 'All', 'value': 'All'}] + [{'label': str(value), 'value': value} for value in data['unfallklasse bestimmt'].unique()],
+#         value='All',  # القيمة الافتراضية هي 'All'
+#         clearable=False  # يمنع إزالة الخيار المحدد
+#     ),
+# ])
+
+# # 77. Pie Chart: Distribution of Accidents by Unfallklasse bestimmt
+# pie_chart_accidents_dist_unfallklasse =html.Div([
+#         html.Label("Wählen Sie das Jahr für Unfallklasse bestimmt:"),
+#         dcc.Dropdown(
+#             id='year-dropdown-unfallklasse',
+#             options=[{'label': str(year), 'value': year} for year in range(2016, 2023)],
+#             value=2020  # القيمة الافتراضية هي 2020
+#         ),
+#     ]),
+
 
 # 8. Bar Chart: Accidents by Vehicle Type per Month with Year filter
 bar_chart_accidents_by_vehicle = html.Div([
     html.Label("Wählen Sie das Jahr:"),
     dcc.Dropdown(
         id='year-dropdown',
-        options=[
-            {'label': str(year),
-             'value': year}
-            for year in range(2016, 2023)],
+        options=[{'label': 'All', 'value': 'All'}] + [{'label': str(year), 'value': year} for year in range(2016, 2023)],
         value=2020), ],
         style={'width': '48%', 'display': 'inline-block'}
 )
@@ -128,21 +150,30 @@ pie_chart_accident_types_by_year = html.Div([
     html.Label("Wählen Sie das Jahr für Unfallarten:"),
     dcc.Dropdown(
         id='year-dropdown-monthly',
-        options=[{'label': str(year),
-                  'value': year} for year
-               in sorted(
-              data['Jahr'].unique())],
+        options=[{'label': 'All', 'value': 'All'}] + [{'label': str(year), 'value': year} for year in
+                                                      range(2016, 2023)],
+
         value= sorted(data['Jahr'].unique())[0])
 ])
 
-# 10. Scatter Plot: Correlation between Lighting, Road Conditions, and Accident Type (without filter)
+# 10. Scatter Plot: Correlation between Lighting, Road Conditions, and Accident Type
 scatter_plot_correlations = html.Div([
-    html.Label("Wählen Sie das Jahr:"),
-    dcc.Dropdown(
-        id='year-dropdown-speed',
-        options=[{'label': str(year),
-                  'value': year}
-                 for year in range(2016, 2023)],
-        value=2020), ],
-        style={'width': '48%', 'display': 'inline-block'}
-)
+    html.Div([
+        html.Label("Wählen Sie das Jahr:"),
+        dcc.Dropdown(
+            id='year-dropdown-speed',
+            options=[{'label': 'All', 'value': 'all'}] + [{'label': str(year), 'value': year} for year in range(2016, 2023)],
+            value='all'  # القيمة الافتراضية هي 'All'
+        ),
+    ], style={'width': '48%', 'display': 'inline-block'}),
+
+    html.Div([
+        html.Label("Wählen Sie den Monat:"),
+        dcc.Dropdown(
+            id='month-dropdown-speed',
+            options=[{'label': 'All', 'value': 'all'}] + [{'label': str(month), 'value': month} for month in range(1, 13)],
+            value='all'  # القيمة الافتراضية هي 'All'
+        ),
+    ], style={'width': '48%', 'display': 'inline-block', 'margin-left': '10px'})
+])
+
