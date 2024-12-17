@@ -169,6 +169,7 @@ def update_pie_chart_weekly(selected_year_month):
     fig = px.pie(
         accidents_by_day,
         values='counts',
+        hole=0.3,
         names='TagKategorie',
         title=f"Unfälle nach Wochentagen im {selected_year_month}" if selected_year_month != 'All' else "Unfälle nach Wochentagen für alle Jahre"
     )
@@ -355,6 +356,7 @@ def update_pie_chart_severity(selected_year, selected_month):
     fig = px.pie(
         severity_data,
         names='Severity',
+        hole=0.3,
         values='Count',
         title=f"Verteilung der Unfallschwere im Monat {selected_month} und Jahr {selected_year}"
     )
@@ -377,17 +379,28 @@ def update_pie_chart_severity(selected_year, selected_month):
 )
 def update_bar_chart_vehicle_monthly(selected_year):
     vehicle_columns = ['IstPKW', 'IstRad', 'IstKrad', 'IstFuss', 'IstSonstig']
-    filtered_data = data[data['Jahr'] == selected_year]
+
+    # التحقق إذا كانت السنة المختارة هي "all"
+    if selected_year == 'all':
+        filtered_data = data.copy()  # استخدام جميع البيانات إذا كانت السنة "all"
+    else:
+        filtered_data = data[data['Jahr'] == selected_year]
+
+    # تجميع البيانات بناءً على الشهر
     monthly_data = filtered_data.groupby('Monat')[vehicle_columns].sum().reset_index()
+
+    # إنشاء المخطط العمودي
     fig = px.bar(
         monthly_data,
         x='Monat',
         y=vehicle_columns,
-        title=f"Unfälle pro Monat nach Fahrzeugtyp im Jahr {selected_year}",
+        title=f"Unfälle pro Monat nach Fahrzeugtyp im Jahr {selected_year}" if selected_year != 'all' else "Unfälle pro Monat nach Fahrzeugtyp (Alle Jahre)",
         labels={'value': 'Anzahl der Unfälle', 'variable': 'Fahrzeugtyp'},
         barmode='group'
     )
+
     return fig
+
 
 
 # Callback 9: Pie Chart for Accident Types by Year (monthly)
@@ -396,8 +409,21 @@ def update_bar_chart_vehicle_monthly(selected_year):
     [Input('year-dropdown-monthly', 'value')]
 )
 def update_pie_chart_monthly(selected_year):
-    # البيانات الشهرية للسنة المختارة
-    monthly_data = data[data['Jahr'] == selected_year]
+    # تصفية البيانات بناءً على السنة المختارة أو جميع السنوات إذا كانت "all"
+    if selected_year == 'all':
+        monthly_data = data.copy()  # استخدام جميع البيانات إذا كانت السنة "all"
+    else:
+        monthly_data = data[data['Jahr'] == selected_year]
+
+    # التحقق من وجود بيانات بعد التصفية
+    if monthly_data.empty:
+        # إرجاع مخطط فارغ إذا لم تكن هناك بيانات
+        return {
+            "data": [],
+            "layout": {
+                "title": "Keine Daten verfügbar"
+            }
+        }
 
     # قاموس لتغيير القيم الرقمية إلى نصوص توضيحية
     accident_type_mapping = {
@@ -413,52 +439,110 @@ def update_pie_chart_monthly(selected_year):
         0: 'Unfall anderer Art'
     }
 
-    # استبدال القيم الرقمية بالنصوص
+    # استبدال القيم الرقمية بالنصوص التوضيحية
     monthly_data['Unfallart'] = monthly_data['Unfallart'].map(accident_type_mapping)
 
     # حساب أنواع الحوادث
     accident_types = monthly_data['Unfallart'].value_counts().reset_index()
     accident_types.columns = ['Accident Type', 'Count']
 
+    # التحقق مما إذا كان هناك أي حوادث
+    if accident_types.empty:
+        return {
+            "data": [],
+            "layout": {
+                "title": "Keine Unfallarten verfügbar"
+            }
+        }
+
     # إنشاء المخطط الدائري
     fig = px.pie(
         accident_types,
         names='Accident Type',
+        hole=0.2,
         values='Count',
-        title=f"Unfallarten im Jahr {selected_year}"
+        title=f"Unfallarten im Jahr {selected_year}" if selected_year != 'all' else "Unfallarten in allen Jahren"
     )
 
     return fig
 
 
+
 # 10. Scatter Plot: Correlation between Lighting, Road Conditions, and Accident Type.
 @callback(
     Output('scatter-speed-accidents', 'figure'),
-    [Input('year-dropdown-speed', 'value')]
+    [Input('year-dropdown-speed', 'value'),
+     Input('month-dropdown-speed', 'value')]
 )
-def update_scatter_speed_accidents(selected_year):
-    # تصفية البيانات للسنة المختارة
-    filtered_data = data[data['Jahr'] == selected_year]
+def update_scatter_speed_accidents(selected_year, selected_month):
+    # تصفية البيانات بناءً على السنة والشهر المختارين
+    filtered_data = data.copy()
 
-    # تصفية البيانات بحيث تكون قيم Lichtverhältnisse و Straßenverhältnisse فقط ضمن 0, 1, 2
+    if selected_year != 'all':
+        filtered_data = filtered_data[filtered_data['Jahr'] == selected_year]
+
+    if selected_month != 'all':
+        filtered_data = filtered_data[filtered_data['Monat'] == selected_month]
+
+    # تصفية البيانات بناءً على قيم Lichtverhältnisse و Straßenverhältnisse (0, 1, 2)
     filtered_data = filtered_data[(filtered_data['Lichtverhältnisse'].isin([0, 1, 2])) &
                                   (filtered_data['Straßenverhältnisse'].isin([0, 1, 2]))]
+
+    # قاموس لتحويل القيم الرقمية إلى النصوص المقابلة
+    unfalltyp_dict = {
+        1: 'Fahrunfall',
+        2: 'Abbiegeunfall',
+        3: 'Einbiegen / Kreuzen-Unfall',
+        4: 'Überschreiten-Unfall',
+        5: 'Unfall durch ruhenden Verkehr',
+        6: 'Unfall im Längsverkehr',
+        7: 'sonstiger Unfall'
+    }
+
+    lichtverhältnisse_dict = {
+        0: 'Tageslicht',
+        1: 'Dämmerung',
+        2: 'Dunkelheit'
+    }
+
+    straßenverhältnisse_dict = {
+        0: 'trocken',
+        1: 'nass/feucht/schlüpfrig',
+        2: 'winterglatt'
+    }
+
+    # تحويل القيم الرقمية إلى نصوص باستخدام map
+    filtered_data['Unfalltyp_text'] = filtered_data['Unfalltyp'].map(unfalltyp_dict)
+    filtered_data['Lichtverhältnisse_text'] = filtered_data['Lichtverhältnisse'].map(lichtverhältnisse_dict)
+    filtered_data['Straßenverhältnisse_text'] = filtered_data['Straßenverhältnisse'].map(straßenverhältnisse_dict)
 
     # إنشاء المخطط المبعثر
     fig = px.scatter(
         filtered_data,
         x='Lichtverhältnisse',
         y='Straßenverhältnisse',
-        color='Unfalltyp',
+        color='Unfalltyp_text',  # استخدام النصوص الملونة بدلًا من الأرقام
         title="Korrelation zwischen Lichtverhältnissen, Straßenverhältnissen und Unfalltyp",
-        labels={'Lichtverhältnisse': 'Lichtverhältnisse', 'Straßenverhältnisse': 'Straßenverhältnisse'}
+        labels={
+            'Lichtverhältnisse': 'Lichtverhältnisse',
+            'Straßenverhältnisse': 'Straßenverhältnisse'
+        },
+        hover_data={
+            'Unfalltyp_text': True,  # عرض النص الخاص بنوع الحادثة
+            'Lichtverhältnisse_text': True,  # عرض النص الخاص بظروف الإضاءة
+            'Straßenverhältnisse_text': True,  # عرض النص الخاص بظروف الطريق
+            'Unfalltyp': False,  # إخفاء القيم الرقمية
+            'Lichtverhältnisse': False,
+            'Straßenverhältnisse': False
+        }
     )
 
-    # ضبط المحاور لعرض فقط القيم 0 و 1 و 2
-    fig.update_xaxes(tickvals=[0, 1, 2])
-    fig.update_yaxes(tickvals=[0, 1, 2])
+    # ضبط المحاور لعرض القيم النصية (بدلًا من 0, 1, 2)
+    fig.update_xaxes(tickvals=[0, 1, 2], ticktext=['Tageslicht', 'Dämmerung', 'Dunkelheit'])
+    fig.update_yaxes(tickvals=[0, 1, 2], ticktext=['trocken', 'nass/feucht/schlüpfrig', 'winterglatt'])
 
     # تكبير حجم الدوائر (markers)
-    fig.update_traces(marker=dict(size=15))  # تحديد حجم الدوائر، يمكنك تغيير الرقم 15 للحجم المطلوب
+    fig.update_traces(marker=dict(size=15))
 
     return fig
+
