@@ -83,7 +83,7 @@ parallel_coordinates_plot = html.Div([
 
 # 5. Confusion Matrix: Heatmap for 'Unfallklasse Wahr' vs 'Unfallklasse Bestimmt'
 confusion_matrix_heatmap = html.Div([
-    html.Div([html.Label("Confusion Matrix für Unfallklasse:")]),
+    html.Div([html.Label("Confusion Matrix für Unfallklasse Einstufung:")]),
 ])
 
 # 6. Bar Chart: Accidents by Type per Month with Year filter
@@ -142,9 +142,11 @@ bar_chart_accidents_by_vehicle = html.Div([
     html.Label("Wählen Sie das Jahr:"),
     dcc.Dropdown(
         id='year-dropdown',
-        options=[{'label': 'All', 'value': 'All'}] + [{'label': str(year), 'value': year} for year in
-                                                      range(2016, 2023)],
-        value=2020), ],
+        options=[{'label': 'All Years', 'value': 'all'}] + [{'label': str(year), 'value': year} for year in
+                                                            range(2016, 2023)],
+        value='all'  # القيمة الافتراضية هي "all"
+    )
+    , ],
     style={'width': '48%', 'display': 'inline-block'}
 )
 
@@ -153,13 +155,14 @@ pie_chart_accident_types_by_year = html.Div([
     html.Label("Wählen Sie das Jahr für Unfallarten:"),
     dcc.Dropdown(
         id='year-dropdown-monthly',
-        options=[{'label': 'All', 'value': 'All'}] + [{'label': str(year), 'value': year} for year in
-                                                      range(2016, 2023)],
+        options=[{'label': 'All Years', 'value': 'all'}] + [{'label': str(year), 'value': year} for year in
+                                                            range(2016, 2023)],
+        value='all'  # القيمة الافتراضية هي "all"
+    )
 
-        value=sorted(data['Jahr'].unique())[0])
 ])
 
-# 10. Scatter Plot: Correlation between Lighting, Road Conditions, and Accident Type
+# 10. Scatter Plot: Correlation between Lighting, Road Conditions, and Accident Type.
 scatter_plot_correlations = html.Div([
     html.Div([
         html.Label("Wählen Sie das Jahr:"),
