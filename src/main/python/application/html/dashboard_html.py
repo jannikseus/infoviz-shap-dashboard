@@ -23,7 +23,7 @@ def get_dashboard_html():
 
         # Heatmap anzeigen
         dcc.Graph(id='heatmap'),
-
+        dcc.Graph(id='pie-chart'),
         # SHAP Waterfall Section
         html.H3("SHAP Waterfall Plot", style={'margin-top': '40px'}),
 
