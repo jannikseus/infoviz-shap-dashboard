@@ -165,7 +165,7 @@ pie_chart_accident_types_by_year = html.Div([
 
 ])
 
-# 10. Scatter Plot: Correlation between Lighting, Road Conditions, and Accident Type
+# 10. Scatter Plot: Correlation between Lighting, Road Conditions, and Accident Type.
 scatter_plot_correlations = html.Div([
     html.Div([
         html.Label("Wählen Sie das Jahr:"),

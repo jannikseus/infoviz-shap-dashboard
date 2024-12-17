@@ -468,7 +468,7 @@ def update_pie_chart_monthly(selected_year):
 
 
 
-# 10. Scatter Plot: Correlation between Lighting, Road Conditions, and Accident Type.
+# 10. Scatter Plot: Correlation between Lighting, Road Conditions, and Accident Type..
 @callback(
     Output('scatter-speed-accidents', 'figure'),
     [Input('year-dropdown-speed', 'value'),
