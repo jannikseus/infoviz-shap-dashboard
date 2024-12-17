@@ -1,3 +1,5 @@
+from operator import index
+
 import pandas as pd
 import logging.config
 
@@ -38,17 +40,28 @@ data['Datum'] = pd.to_datetime(data['Jahr'].astype(str) + '-' + data['Monat'].as
 logger.info("Datumsspalte (erste 2 Zeilen):")
 logger.info(data[['Jahr', 'Monat', 'Datum']].head(2))
 
-# Extract SHAP values and base value for Klasse 0
-shap_columns_klasse_0 = ['SHAP_0_IstRad', 'SHAP_0_IstPKW', 'SHAP_0_IstFuss',
-                         'SHAP_0_IstKrad', 'SHAP_0_IstSonstig', 'SHAP_0_TagKategorie',
-                         'SHAP_0_Monat', 'SHAP_0_Stunde', 'SHAP_0_Unfallart',
-                         'SHAP_0_Unfalltyp', 'SHAP_0_Lichtverhältnisse',
-                         'SHAP_0_Straßenverhältnisse', 'SHAP_0_Straßenart']
 
+def get_shap_columns(shap_class=-1, mode='trim'):
+    if mode == 'trim':
+        if shap_class in [0, 1, 2]:
+            return [col[7:] for col in data.columns if f'SHAP_{shap_class}' in col]
+        else:
+            return [col for col in data.columns if 'SHAP_' in col]
+    elif mode == 'full':
+        if shap_class in [0, 1, 2]:
+            return [col[7:] for col in data.columns if f'SHAP_{shap_class}' in col]
+        else:
+            return [col for col in data.columns if 'SHAP_' in col]
+
+
+# Calculate the average for the specified shap_columns
+shap_columns = get_shap_columns(shap_class=-1, mode='full')
+shap_mean_series = data.copy()[shap_columns].mean()
+
+shap_data = data.copy()[shap_columns]
+shap_data.loc['mean_row'] = shap_mean_series
 
 shap_classes = ['Base-Value Klasse 0', 'Base-Value Klasse 1', 'Base-Value Klasse 2']
-
-
 
 # App-Layout
 attributes = [

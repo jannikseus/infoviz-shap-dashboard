@@ -1,83 +1,102 @@
+from enum import Enum
+
 from dash import dcc, html
 
 from src.main.python.application.html.html_element_loader import date_picker_range, dropdown_crash_types, \
     dropdown_car_types, \
-    dropdown_shap_class, dropdown_sample_index, dropdown_select_features, line_chart_accidents_per_hour, \
+    dropdown_shap_class, dropdown_shap_sample_index, line_chart_accidents_per_hour, \
     bar_chart_accidents_by_vehicle, bar_chart_accidents_by_type, pie_chart_accidents_dist, scatter_plot_correlations, \
-    pie_chart_accident_types_by_year, pie_chart_accident_types_by_day, parallel_coordinates_plot,confusion_matrix_heatmap
+    pie_chart_accident_types_by_year, \
+    pie_chart_accident_types_by_day, parallel_coordinates_plot, \
+    confusion_matrix_heatmap, get_dropdown_select_shap_features
 
 
-def get_dashboard_html():
+class Page(Enum):
+    STATISTICAL_ANALYSIS = 0,
+    MACHINE_LEARNING = 1,
+    SHAP_ANALYSIS = 2
 
-    return html.Div([
-        html.H1("Dashboard: Verkehrsunfalldaten"),
 
-        # DatePickerRange für Zeitraum
-        date_picker_range,
+def get_dashboard_layout(page: Page = Page.STATISTICAL_ANALYSIS):
+    if page == Page.STATISTICAL_ANALYSIS:
+        return html.Div([
+            html.H1("Dashboard: Verkehrsunfalldaten"),
 
-        # Dropdown für Unfalltypen
-        dropdown_crash_types,
+            # DatePickerRange für Zeitraum
+            date_picker_range,
 
-        # Dropdown für Fahrzeugtypen
-        dropdown_car_types,
+            # Dropdown für Unfalltypen
+            dropdown_crash_types,
 
-        # Heatmap anzeigen
-        dcc.Graph(id='heatmap'),
-        dcc.Graph(id='pie-chart'),
-        # SHAP Waterfall Section
-        html.H3("SHAP Waterfall Plot", style={'margin-top': '40px'}),
+            # Dropdown für Fahrzeugtypen
+            dropdown_car_types,
 
-        # Dropdown to select sample index
-        dropdown_shap_class,
-        dropdown_sample_index,
+            # Heatmap anzeigen
+            dcc.Graph(id='heatmap'),
 
-        # Checklist to select features
-        dropdown_select_features,
+            dcc.Graph(id='pie-chart'),
 
-        # SHAP waterfall plot
-        html.Div([
-            dcc.Graph(id='shap-waterfall')
-        ], style={'margin': '20px'}),
+            #### IBRAHIM
 
-    #### IBRAHIM
+            # 1. Line Chart: Accidents by Hour
+            line_chart_accidents_per_hour,
+            dcc.Graph(id='line-chart-hourly'),
 
-        # 1. Line Chart: Accidents by Hour
-        line_chart_accidents_per_hour,
-        dcc.Graph(id='line-chart-hourly'),
+            # 2. Pie Chart for Accident Types by Weekday (monthly/year filter)
+            pie_chart_accident_types_by_day,
+            dcc.Graph(id='pie-chart-weekly'),
 
-        # 2. Pie Chart for Accident Types by Weekday (monthly/year filter)
-        pie_chart_accident_types_by_day,
-        dcc.Graph(id='pie-chart-weekly'),
+            # 3. Heatmap: Accidents by Hour and Type
+            html.Div(id='heatmap-hour-type-container', children=[dcc.Graph(id='heatmap-hour-type')]),
 
-        # 3. Heatmap: Accidents by Hour and Type
-        html.Div(id='heatmap-hour-type-container', children=[dcc.Graph(id='heatmap-hour-type')]),
+            # 6. Bar Chart: Accidents by Type per Month with Year filter
+            bar_chart_accidents_by_type,
+            html.Div(id='bar-chart-type-container', children=[dcc.Graph(id='bar-chart-type-monthly')]),
 
-        # 4. Parallel Coordinates Plot
-        parallel_coordinates_plot,
-        dcc.Graph(id='parallel-coords-plot'),
+            # 7. Pie Chart: Distribution of Accidents by Severity with Year and Month filter
+            pie_chart_accidents_dist,
+            dcc.Graph(id='pie-chart-severity'),
 
-        # 5. Confusion Matrix: Heatmap for 'Unfallklasse Wahr' vs 'Unfallklasse Bestimmt'
-        confusion_matrix_heatmap,
-        dcc.Graph(id='confusion-matrix-heatmap'), # إضافة عنصر الواجهة للـ Heatmap الجديد
+            # 8. Bar Chart: Accidents by Vehicle Type per Month with Year filter
+            bar_chart_accidents_by_vehicle,
+            html.Div(id='bar-chart-vehicle-container', children=[dcc.Graph(id='bar-chart-vehicle-monthly')]),
 
-        # 6. Bar Chart: Accidents by Type per Month with Year filter
-        bar_chart_accidents_by_type,
-        html.Div(id='bar-chart-type-container', children=[dcc.Graph(id='bar-chart-type-monthly')]),
+            # 9. Pie Chart for Accident Types by Year (monthly)
+            pie_chart_accident_types_by_year,
+            dcc.Graph(id='pie-chart-monthly'),
 
-        # 7. Pie Chart: Distribution of Accidents by Severity with Year and Month filter
-        pie_chart_accidents_dist,
-        dcc.Graph(id='pie-chart-severity'),
+            # 10. Scatter Plot: Correlation between Lighting, Road Conditions, and Accident Type (without filter).
+            scatter_plot_correlations,
+            html.Div(id='scatter-speed-accidents-container', children=[dcc.Graph(id='scatter-speed-accidents')]),
 
-        # 8. Bar Chart: Accidents by Vehicle Type per Month with Year filter
-        bar_chart_accidents_by_vehicle,
-        html.Div(id='bar-chart-vehicle-container', children=[dcc.Graph(id='bar-chart-vehicle-monthly')]),
+        ])
+    if page == Page.MACHINE_LEARNING:
+        return html.Div([
+            html.H1("Dashboard: Verkehrsunfalldaten"),
 
-        # 9. Pie Chart for Accident Types by Year (monthly)
-        pie_chart_accident_types_by_year,
-        dcc.Graph(id='pie-chart-monthly'),
+            # 4. Parallel Coordinates Plot
+            parallel_coordinates_plot,
+            dcc.Graph(id='parallel-coords-plot'),
 
-        # 10. Scatter Plot: Correlation between Lighting, Road Conditions, and Accident Type (without filter).
-        scatter_plot_correlations,
-        html.Div(id='scatter-speed-accidents-container', children=[dcc.Graph(id='scatter-speed-accidents')]),
+            # 5. Confusion Matrix: Heatmap for 'Unfallklasse Wahr' vs 'Unfallklasse Bestimmt'
+            confusion_matrix_heatmap,
+            dcc.Graph(id='confusion-matrix-heatmap'),  # إضافة عنصر الواجهة للـ Heatmap الجديد
+        ])
+    if page == Page.SHAP_ANALYSIS:
+        return html.Div([
+            html.H1("Dashboard: Verkehrsunfalldaten"),
+            # SHAP Waterfall Section
+            html.H3("SHAP Waterfall Plot", style={'margin-top': '40px'}),
 
-    ])
+            # Dropdown to select sample index
+            dropdown_shap_class,
+            dropdown_shap_sample_index,
+
+            # Checklist to select features
+            get_dropdown_select_shap_features(0),
+
+            # SHAP waterfall plot
+            html.Div([
+                dcc.Graph(id='shap-waterfall')
+            ], style={'margin': '20px'}),
+        ])
