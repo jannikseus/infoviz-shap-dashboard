@@ -14,6 +14,17 @@ app = Dash()
 app.layout = get_dashboard_html()
 
 
+# Color mapping to ensure consistent colors across visualizations
+color_mapping = {
+    "Fahrunfall": "blue",                 # Fahrunfall
+    "Abbiegeunfall": "red",               # Abbiegeunfall
+    "Einbiegen / Kreuzen-Unfall": "green",  # Einbiegen / Kreuzen-Unfall
+    "Überschreiten-Unfall": "orange",      # Überschreiten-Unfall
+    "Unfall durch ruhenden Verkehr": "purple", # Unfall durch ruhenden Verkehr
+    "Unfall im Längsverkehr": "cyan",      # Unfall im Längsverkehr
+    "sonstiger Unfall": "yellow"          # sonstiger Unfall
+}
+
 # Callback für die interaktive Heatmap mit Datumsauswahl und Fahrzeugtyp
 @app.callback(
     Output('heatmap', 'figure'),
@@ -57,11 +68,61 @@ def update_heatmap(selected_types, selected_vehicle_types, start_date, end_date)
             'Straßenverhältnisse': True,
             'Monat': True,
             'Stunde': True
-        }
+        },
+        color_discrete_map=color_mapping  # Apply color mapping for consistent colors
     )
     return fig
 
 # JANNIK
+@app.callback(
+    Output('pie-chart', 'figure'),
+    [Input('heatmap', 'selectedData'),
+     Input('unfalltyp-filter', 'value'),
+     Input('vehicle-type-filter', 'value'),
+     Input('date-range-picker', 'start_date'),
+     Input('date-range-picker', 'end_date')]
+)
+def update_pie_chart(selectedData, selected_types, selected_vehicle_types, start_date, end_date):
+    # Filter the data similarly to the heatmap
+    filtered_data = data[(data['Datum'] >= start_date) & (data['Datum'] <= end_date)]
+    
+    if selected_types:
+        filtered_data = filtered_data[filtered_data['Unfalltyp_Label'].isin(selected_types)]
+    
+    if selected_vehicle_types:
+        filtered_data = filtered_data[filtered_data[selected_vehicle_types].eq(1).any(axis=1)]
+
+    if selectedData is None:
+        # Display a default message if no data is selected
+        return px.pie(
+            values=[1], names=["Bitte wähle Punkte aus"],
+            title="Keine Auswahl getroffen"
+        )
+
+    # Extract indices of selected points
+    points = selectedData['points']
+    indices = [point['pointIndex'] for point in points]
+
+    # Get selected rows based on indices
+    selected_rows = filtered_data.iloc[indices]
+
+    # Calculate the distribution of Unfalltyp_Label for the selected rows
+    accident_distribution = selected_rows['Unfalltyp_Label'].value_counts()
+
+    # Create a pie chart for Unfalltyp_Label with color mapping
+    fig = px.pie(
+        names=accident_distribution.index,
+        values=accident_distribution.values,
+        title="Verteilung der Unfalltypen in der Auswahl",
+        hole=0.3,  # For a donut chart
+        color=accident_distribution.index,  # Use the same color mapping
+        color_discrete_map=color_mapping  # Apply the same color mapping for consistency
+    )
+    return fig
+
+#####################################################################
+
+
 @app.callback(
     Output('shap-waterfall', 'figure'),
     [Input('sample-index-dropdown', 'value'),
