@@ -4,11 +4,11 @@ from dash import dcc, html
 
 from src.main.python.application.html.html_element_loader import date_picker_range, dropdown_crash_types, \
     dropdown_car_types, \
-    dropdown_shap_class, dropdown_shap_sample_index, line_chart_accidents_per_hour, \
+    radio_items_shap_class, dropdown_shap_sample_index, line_chart_accidents_per_hour, \
     bar_chart_accidents_by_vehicle, bar_chart_accidents_by_type, pie_chart_accidents_dist, scatter_plot_correlations, \
     pie_chart_accident_types_by_year, \
     pie_chart_accident_types_by_day, parallel_coordinates_plot, \
-    confusion_matrix_heatmap, get_dropdown_select_shap_features
+    confusion_matrix_heatmap, dropdown_select_features
 
 
 class Page(Enum):
@@ -89,11 +89,11 @@ def get_dashboard_layout(page: Page = Page.STATISTICAL_ANALYSIS):
             html.H3("SHAP Waterfall Plot", style={'margin-top': '40px'}),
 
             # Dropdown to select sample index
-            dropdown_shap_class,
+            radio_items_shap_class,
             dropdown_shap_sample_index,
 
             # Checklist to select features
-            get_dropdown_select_shap_features(0),
+            dropdown_select_features,
 
             # SHAP waterfall plot
             html.Div([

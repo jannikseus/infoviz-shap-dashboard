@@ -1,13 +1,13 @@
 import dash
 from dash import Dash, html, dcc
-
+import dash_bootstrap_components as dbc
 import logging
 
 logging.basicConfig(level=logging.INFO)
 
 logger = logging.getLogger('dashboard')
 logger.info(f"Starte die Dash-App unter http://127.0.0.1:8050/")
-app = Dash(__name__, use_pages=True)
+app = Dash(__name__, use_pages=True, external_stylesheets=[dbc.themes.MINTY])
 
 app.layout = html.Div([
     html.H1('Verkehrsunfalldaten Mainz'),

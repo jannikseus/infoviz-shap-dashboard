@@ -1,62 +1,74 @@
 import dash
-from dash import Input, Output, callback
+from dash import callback
 
 import logging.config
 import plotly.graph_objects as go
 
+from src.main.python.application.data.data_loader import get_shap_column_names, data
 from src.main.python.application.html.dashboard_html import get_dashboard_layout, Page
-from src.main.python.application.data.data_loader import shap_data
 
 logger = logging.getLogger('shap dashboard')
 dash.register_page(__name__, path='/dashboard/shap-analysis')
 layout = get_dashboard_layout(Page.SHAP_ANALYSIS)
 
+from dash import Input, Output
 
 @callback(
     Output('shap-waterfall', 'figure'),
     [Input('sample-index-dropdown', 'value'),
      Input('shap-target-dropdown', 'value'),
-     Input('feature-dropdown', 'value')]  # Ensure feature-checklist is passed as input
+     Input('feature-dropdown', 'value')]
 )
 def update_shap_waterfall(sample_index, target_class, selected_features):
     """
     Callback to update the SHAP waterfall plot based on the selected sample and filtered features.
     """
-    if sample_index is None or not selected_features:
+    if sample_index is None or selected_features is None:
         return go.Figure()
 
-    # Get the SHAP values and base value for the selected sample
-    row = shap_data.iloc[sample_index]
-    shap_values = [row[f"SHAP_{target_class}_{col}"] for col in selected_features]
-    base_value = row[target_class]
+    names_with_base = get_shap_column_names(shap_class=target_class, include_base=True)
+    filtered_data = data[names_with_base].copy()
 
-    # Compute cumulative values for SHAP waterfall (base + incremental changes)
+    row = filtered_data.iloc[sample_index]
+    base_value = row[f"Base-Value Klasse {target_class}"]
+    target_shap_values = [
+        row[f"SHAP_{target_class}_{col}"] for col in selected_features
+        if f"SHAP_{target_class}_{col}" in names_with_base
+    ]
     cumulative_values = [base_value]
-    for value in shap_values:
-        cumulative_values.append(cumulative_values[-1] + value)
 
-    # Create the figure
     fig = go.Figure()
 
-    # Add house-shaped bars for each SHAP value
-    enumeration = enumerate(zip(shap_values, cumulative_values[:-1]))
-    for i, (shap_value, base) in enumeration:
+    for i, (shap_value, feature) in enumerate(zip(target_shap_values, selected_features)):
+        base = cumulative_values[i]  # Cumulative base before current shap_value
         end = base + shap_value  # End of the bar
         color = "green" if shap_value > 0 else "red"  # Color based on direction
         height = abs(end - base) / 5  # Triangle height = 20% of the bar's height
 
-        # Rectangle (base of the house)
         bar_width = 0.48
-        fig.add_shape(
-            type="rect",
-            x0=i - bar_width,  # Rectangle left
-            x1=i + bar_width,  # Rectangle right
-            y0=min(base, end),  # Rectangle bottom (smallest y-value)
-            y1=max(base, end),  # Rectangle top (largest y-value)
-            fillcolor=color,
-            line=dict(color=color),
-            layer='between'
-        )
+
+        # fig.add_shape(
+        #     type="rect",
+        #     x0=i - bar_width,  # Rectangle left
+        #     x1=i + bar_width,  # Rectangle right
+        #     y0=min(base, end),  # Rectangle bottom (smallest y-value)
+        #     y1=max(base, end),  # Rectangle top (largest y-value)
+        #     fillcolor=color,
+        #     line=dict(color=color),
+        #     layer='between'
+        # )
+
+        fig.add_trace(go.Scatter(
+            x=[i - bar_width, i + bar_width, i + bar_width, i - bar_width, i - bar_width],
+            # X coordinates for the rectangle
+            y=[min(base, end), min(base, end), max(base, end), max(base, end), min(base, end)],
+            # Y coordinates for the rectangle
+            fill="toself",  # Fill the area inside the rectangle
+            fillcolor=color,  # Rectangle fill color
+            line=dict(color=color),  # Rectangle border color
+            mode="lines",  # Draw as lines (closed loop)
+            showlegend=False  # No need to display legend for each bar
+        ))
 
         # Triangle (roof of the house)
         fig.add_trace(go.Scatter(
@@ -72,13 +84,25 @@ def update_shap_waterfall(sample_index, target_class, selected_features):
             mode="lines",
             showlegend=False
         ))
+        cumulative_values.append(cumulative_values[-1] + shap_value)
+
+    text_labels = []
+    for j in range(1, len(cumulative_values)):
+        # The current cumulative value
+        cumulative = cumulative_values[j]
+
+        # The value added at the current step (difference with the previous cumulative value)
+        increment = cumulative_values[j] - cumulative_values[j - 1]
+
+        # Format the text as "current cumulative (+increment)"
+        text_labels.append(f"{cumulative:.2f} ({increment:+.2f})")
 
     # Add cumulative value points as text annotations
     fig.add_trace(go.Scatter(
-        x=list(range(len(shap_values) + 1)),
+        x=list(range(len(target_shap_values) + 1)),
         y=cumulative_values,
         mode="markers+text",
-        text=[f"{val:.2f}" for val in cumulative_values],
+        text=text_labels,
         textposition="top center",
         textfont={'shadow': 'auto'},
         marker=dict(size=1, color='rgba(0,0,0,0)'),  # Make the markers invisible

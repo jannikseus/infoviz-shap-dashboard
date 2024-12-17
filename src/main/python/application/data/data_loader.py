@@ -1,5 +1,3 @@
-from operator import index
-
 import pandas as pd
 import logging.config
 
@@ -13,21 +11,12 @@ unfalltyp_map = {
     4: "Überschreiten-Unfall", 5: "Ruhender Verkehr", 6: "Längsverkehr",
     7: "Sonstiger Unfall"
 }
-# Datei-Pfad
 
-# Daten laden und bereinigen
 logger.info("Lade die Datei...")
-logger.info("Erste 2 Zeilen der Rohdaten:")
-logger.info(data.head(2))  # Zeigt die ersten 2 Zeilen der Daten
-
-logger.info("Erste 2 Zeilen nach der Bereinigung:")
-logger.info(data[['Latitude', 'Longitude']].head(2))  # Zeigt bereinigte Spalten
 
 # Mapping für Unfalltypen (leserlichere Darstellung)
 logger.info("\nErstelle lesbare Labels für Unfalltypen...")
 data['Unfalltyp_Label'] = data['Unfalltyp'].map(unfalltyp_map)
-logger.info("Unfalltypen (erste 2 Einträge):")
-logger.info(data[['Unfalltyp', 'Unfalltyp_Label']].head(2))  # Zeigt den Mapping-Erfolg
 
 # Überblick über die Datenstruktur
 logger.info("\nDatenübersicht:")
@@ -41,22 +30,28 @@ logger.info("Datumsspalte (erste 2 Zeilen):")
 logger.info(data[['Jahr', 'Monat', 'Datum']].head(2))
 
 
-def get_shap_columns(shap_class=-1, mode='trim'):
-    if mode == 'trim':
-        if shap_class in [0, 1, 2]:
-            return [col[7:] for col in data.columns if f'SHAP_{shap_class}' in col]
-        else:
-            return [col for col in data.columns if 'SHAP_' in col]
-    elif mode == 'full':
-        if shap_class in [0, 1, 2]:
-            return [col[7:] for col in data.columns if f'SHAP_{shap_class}' in col]
-        else:
+def get_shap_column_names(shap_class=None, include_base=True):
+    # 1. get_shap_column_names(shap_class=None, mode='full') -> returns SHAP column names (all classes, base value included)
+    # 2. get_shap_column_names(shap_class=None, mode='trim') -> returns SHAP column names (for all classes, base value included)
+    # 3. get_shap_column_names(shap_class=x, mode='full') -> returns all SHAP column names (for class x, base value excluded)
+    # 4. get_shap_column_names(shap_class=x, mode='trim') -> returns SHAP column names (for class x, base value excluded)
+
+    if include_base:
+        if shap_class in [0, 1, 2]:  # single class, base value included
+            return [f"Base-Value Klasse {shap_class}"] + [col for col in data.columns if f'SHAP_{shap_class}_' in col]
+        else:  # all classes, base value included
+            return [col for col in data.columns if 'SHAP_' in col or 'Base-Value' in col]
+    else:
+        if shap_class in [0, 1, 2]:  # single class, base value excluded
+            return [col for col in data.columns if f'SHAP_{shap_class}_' in col]
+        else:  # all classes, base value excluded
             return [col for col in data.columns if 'SHAP_' in col]
 
 
 # Calculate the average for the specified shap_columns
-shap_columns = get_shap_columns(shap_class=-1, mode='full')
-shap_mean_series = data.copy()[shap_columns].mean()
+shap_columns = get_shap_column_names(shap_class=None, include_base=True)
+shap_columns_no_base = get_shap_column_names(shap_class=None, include_base=True)
+shap_mean_series = data.copy()[shap_columns_no_base].mean()
 
 shap_data = data.copy()[shap_columns]
 shap_data.loc['mean_row'] = shap_mean_series

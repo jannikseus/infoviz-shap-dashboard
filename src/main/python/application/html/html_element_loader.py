@@ -1,7 +1,6 @@
 from dash import dcc, html
-from dash.html import Div
 
-from src.main.python.application.data.data_loader import data, attributes, shap_classes, get_shap_columns
+from src.main.python.application.data.data_loader import data, attributes, shap_classes, get_shap_column_names
 
 date_picker_range = dcc.DatePickerRange(id='date-range-picker', start_date=data['Datum'].min().date(),
                                         end_date=data['Datum'].max().date(), display_format='DD.MM.YYYY',
@@ -18,31 +17,29 @@ dropdown_car_types = dcc.Dropdown(id='vehicle-type-filter',
                                            {'label': 'Kraftrad', 'value': 'IstKrad'},
                                            {'label': 'Sonstiges', 'value': 'IstSonstig'}],
                                   placeholder="Wähle Fahrzeugtyp aus", multi=True, style={'margin-bottom': '20px'})
-dropdown_shap_class = dcc.Dropdown(id='shap-target-dropdown',
-                                   options=[{'label': f'Shap Klasse {i}', 'value': i} for i in
-                                            range(len(shap_classes))],
-                                   placeholder="Shap Zielklasse auswählen",
-                                   style={'width': '50%', 'margin-bottom': '20px'})
-dropdown_shap_sample_index = html.Div([html.Label("Datensatz-Index auswählen:", style={'font-weight': 'bold'}),
+##### SHAP waterfall
+radio_items_shap_class = dcc.RadioItems(id='shap-target-dropdown',
+                                        options=[{'label': f'Shap Klasse {i}\t\t\t', 'value': i} for i in
+                                                 range(len(shap_classes))],
+                                        style={'width': '50%', 'margin-bottom': '20px'}, value=0)
+
+dropdown_shap_sample_index = html.Div([html.Label("Datenreihe auswählen:", style={'font-weight': 'bold'}),
                                        dcc.Dropdown(id='sample-index-dropdown',
                                                     options=[{'label': f'Reihe {i}', 'value': i} for i in
                                                              range(len(data))],
-                                                    placeholder="Shap-Klasse auswählen",
+                                                    placeholder="Datenreihe auswählen",
                                                     style={'width': '50%', 'margin-bottom': '20px'}, )])
 
-
-def get_dropdown_select_shap_features(shap_class=None):
-    return html.Div([
-        html.Label("Features auswählen:", style={'font-weight': 'bold'}),
-        dcc.Dropdown(
-            id="feature-dropdown",
-            options=[{'label': col, 'value': col} for col in get_shap_columns(shap_class)],
-            multi=True,
-            value=attributes,  # Default selected features
-            placeholder="Features auswählen"
-        ),
-    ])
-
+dropdown_select_features = html.Div([
+    html.Label("Features auswählen:", style={'font-weight': 'bold'}),
+    dcc.Dropdown(
+        id="feature-dropdown",
+        options=[{'label': "Alle auswählen", 'value': "all"}] + [{'label': col, 'value': col} for col in attributes],
+        multi=True,
+        value=attributes,  # Default selected features
+        placeholder="Features auswählen"
+    ),
+])
 
 ###ibrahim
 
