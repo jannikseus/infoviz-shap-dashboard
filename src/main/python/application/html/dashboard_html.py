@@ -70,6 +70,7 @@ def get_dashboard_layout(page: Page = Page.STATISTICAL_ANALYSIS):
             html.Div(id='scatter-speed-accidents-container', children=[dcc.Graph(id='scatter-speed-accidents')]),
 
         ])
+
     if page == Page.MACHINE_LEARNING:
         return html.Div([
             html.H1("Dashboard: Verkehrsunfalldaten"),
@@ -82,14 +83,17 @@ def get_dashboard_layout(page: Page = Page.STATISTICAL_ANALYSIS):
             confusion_matrix_heatmap,
             dcc.Graph(id='confusion-matrix-heatmap'),  # إضافة عنصر الواجهة للـ Heatmap الجديد
         ])
+
     if page == Page.SHAP_ANALYSIS:
         return html.Div([
             html.H1("Dashboard: Verkehrsunfalldaten"),
             # SHAP Waterfall Section
             html.H3("SHAP Waterfall Plot", style={'margin-top': '40px'}),
 
-            # Dropdown to select sample index
+            # Radio Items to select SHAP class (0, 1, 2)
             radio_items_shap_class,
+
+            # Dropdown to select sample index
             dropdown_shap_sample_index,
 
             # Checklist to select features
@@ -99,4 +103,21 @@ def get_dashboard_layout(page: Page = Page.STATISTICAL_ANALYSIS):
             html.Div([
                 dcc.Graph(id='shap-waterfall')
             ], style={'margin': '20px'}),
+
+            # SHAP Summary Plot
+            html.H3("SHAP Summary Plot", style={"text-align": "center"}),
+
+            # Graph for SHAP summary plot
+            html.Div([
+                dcc.Graph(id="shap-summary-plot", style={"margin": "20px"})
+            ], style={'margin': '20px'}),
+
+            # SHAP Force Plot
+            html.H3("SHAP Force Plot", style={"text-align": "center"}),
+
+            # html.Div([
+            #     dcc.Graph(id='shap-force-plot')
+            # ], style={'margin': '20px'}),
+
+
         ])

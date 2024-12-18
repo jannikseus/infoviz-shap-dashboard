@@ -1,3 +1,4 @@
+import numpy as np
 import pandas as pd
 import logging.config
 
@@ -48,19 +49,21 @@ def get_shap_column_names(shap_class=None, include_base=True):
             return [col for col in data.columns if 'SHAP_' in col]
 
 
-# Calculate the average for the specified shap_columns
-shap_columns = get_shap_column_names(shap_class=None, include_base=True)
-shap_columns_no_base = get_shap_column_names(shap_class=None, include_base=True)
-shap_mean_series = data.copy()[shap_columns_no_base].mean()
-
-shap_data = data.copy()[shap_columns]
-shap_data.loc['mean_row'] = shap_mean_series
-
-shap_classes = ['Base-Value Klasse 0', 'Base-Value Klasse 1', 'Base-Value Klasse 2']
-
 # App-Layout
 attributes = [
     "IstRad", "IstPKW", "IstFuss", "IstKrad", "IstSonstig",
     "TagKategorie", "Monat", "Stunde", "Unfallart", "Unfalltyp",
     "Lichtverhältnisse", "Straßenverhältnisse", "Straßenart"
 ]
+shap_classes = ['Base-Value Klasse 0', 'Base-Value Klasse 1', 'Base-Value Klasse 2']
+
+
+shap_columns = get_shap_column_names(shap_class=None, include_base=True)
+shap_columns_no_base = get_shap_column_names(shap_class=None, include_base=True)
+#shap_mean_series = data.copy()[shap_columns_no_base].mean()
+
+shap_data = data.copy()[shap_columns]
+# shap_data.loc['mean_row'] = shap_mean_series
+
+
+

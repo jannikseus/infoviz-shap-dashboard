@@ -18,7 +18,7 @@ dropdown_car_types = dcc.Dropdown(id='vehicle-type-filter',
                                            {'label': 'Sonstiges', 'value': 'IstSonstig'}],
                                   placeholder="Wähle Fahrzeugtyp aus", multi=True, style={'margin-bottom': '20px'})
 ##### SHAP waterfall
-radio_items_shap_class = dcc.RadioItems(id='shap-target-dropdown',
+radio_items_shap_class = dcc.RadioItems(id='shap-target-radio-items',
                                         options=[{'label': f'Shap Klasse {i}\t\t\t', 'value': i} for i in
                                                  range(len(shap_classes))],
                                         style={'width': '50%', 'margin-bottom': '20px'}, value=0)
@@ -40,6 +40,11 @@ dropdown_select_features = html.Div([
         placeholder="Features auswählen"
     ),
 ])
+
+# Graph for SHAP summary plot
+graph_shap_summary = dcc.Graph(id="shap-summary-plot")
+
+#force_shap_graph = dcc.Graph(id='shap-force-plot')
 
 ###ibrahim
 
