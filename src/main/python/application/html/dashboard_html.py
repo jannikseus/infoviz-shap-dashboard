@@ -23,18 +23,18 @@ def get_dashboard_layout(page: Page = Page.STATISTICAL_ANALYSIS):
             html.H1("Dashboard: Verkehrsunfalldaten"),
 
             # DatePickerRange für Zeitraum
-            date_picker_range,
+            #date_picker_range,
 
             # Dropdown für Unfalltypen
-            dropdown_crash_types,
+            #dropdown_crash_types,
 
             # Dropdown für Fahrzeugtypen
-            dropdown_car_types,
+           # dropdown_car_types,
 
             # Heatmap anzeigen
-            dcc.Graph(id='heatmap'),
+            #dcc.Graph(id='heatmap'),
 
-            dcc.Graph(id='pie-chart'),
+            #dcc.Graph(id='pie-chart'),
 
             #### IBRAHIM
 
@@ -68,6 +68,22 @@ def get_dashboard_layout(page: Page = Page.STATISTICAL_ANALYSIS):
             # 10. Scatter Plot: Correlation between Lighting, Road Conditions, and Accident Type (without filter).
             scatter_plot_correlations,
             html.Div(id='scatter-speed-accidents-container', children=[dcc.Graph(id='scatter-speed-accidents')]),
+
+
+                 # DatePickerRange für Zeitraum
+            date_picker_range,
+
+            # Dropdown für Unfalltypen
+            dropdown_crash_types,
+
+            # Dropdown für Fahrzeugtypen
+            dropdown_car_types,
+
+            # Heatmap anzeigen
+            dcc.Graph(id='heatmap'),
+          
+
+            dcc.Graph(id='pie-chart'),
 
         ])
     if page == Page.MACHINE_LEARNING:

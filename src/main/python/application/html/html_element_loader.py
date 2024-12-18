@@ -48,7 +48,7 @@ line_chart_accidents_per_hour = html.Div([
     html.Label("Wählen Sie die Art des Tages:"),
     dcc.Dropdown(
         id='day-type-dropdown',
-        options=[{'label': 'Feiertag', 'value': 0}, {'label': 'Werktag', 'value': 1}],
+        options=[{'label': 'Feiertag', 'value': 0}, {'label': 'Werktag', 'value': 1},{'label': 'Werktag & Feiertag', 'value': 2}],
         value=1)
 ])
 # Callback 2: Pie Chart for Accident Types by Weekday (monthly/year filter)

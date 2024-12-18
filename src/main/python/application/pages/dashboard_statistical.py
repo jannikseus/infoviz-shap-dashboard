@@ -22,7 +22,6 @@ color_mapping = {
 }
 
 
-# Callback für die interaktive Heatmap mit Datumsauswahl und Fahrzeugtyp
 @callback(
     Output('heatmap', 'figure'),
     [Input('unfalltyp-filter', 'value'),
@@ -55,7 +54,7 @@ def update_heatmap(selected_types, selected_vehicle_types, start_date, end_date)
         lat='Latitude',
         lon='Longitude',
         color='Unfalltyp_Label',
-        size_max=15,
+        size_max=20,
         zoom=10,
         mapbox_style="carto-positron",
         title="Verkehrsunfälle nach Typen",
@@ -68,6 +67,27 @@ def update_heatmap(selected_types, selected_vehicle_types, start_date, end_date)
         },
         color_discrete_map=color_mapping  # Apply color mapping for consistent colors
     )
+
+    # Center map and adjust layout
+    fig.update_layout(
+        mapbox=dict(
+            center=dict(lat=filtered_data['Latitude'].mean(), 
+                        lon=filtered_data['Longitude'].mean()),  # Dynamically center map
+            zoom=10
+        ),
+        legend=dict(
+            title="Unfalltypen",
+            x=1.02,               # Position legend outside map (right)
+            y=0.5,                # Center legend vertically
+            bgcolor='rgba(255,255,255,0.7)',
+            bordercolor="Black",
+            borderwidth=1
+        ),
+        width=1000,              # Increase width to create space for legend
+        height=700,              # Adjust height as needed
+        margin=dict(l=20, r=150, t=40, b=20),  # Increase right margin for legend
+    )
+
     return fig
 
 
@@ -135,16 +155,37 @@ def update_pie_chart(selectedData, selected_types, selected_vehicle_types, start
 
     return fig
 
-# Callback 1: Line Chart for Hourly Accidents
 @callback(
     Output('line-chart-hourly', 'figure'),
     [Input('day-type-dropdown', 'value')]
 )
 def update_line_chart_hourly(day_type):
-    filtered_data = data[data['TagKategorie'] == day_type]
-    hourly_data = filtered_data.groupby('Stunde').size().reset_index(name='counts')
-    fig = px.line(hourly_data, x='Stunde', y='counts', title="Unfälle pro Stunde")
+    if day_type in [0, 1]:
+        # Filter the data for a single type of day
+        filtered_data = data[data['TagKategorie'] == day_type]
+        hourly_data = filtered_data.groupby('Stunde').size().reset_index(name='counts')
+        title = "Unfälle pro Stunde: Feiertag" if day_type == 0 else "Unfälle pro Stunde: Werktag"
+        fig = px.line(hourly_data, x='Stunde', y='counts', title=title)
+    elif day_type == 2:
+        # Filter the data for both types (Werktag & Feiertag)
+        filtered_data = data[data['TagKategorie'].isin([0, 1])]
+        hourly_data = filtered_data.groupby(['TagKategorie', 'Stunde']).size().reset_index(name='counts')
+
+        # Map 0 and 1 to descriptive names
+        hourly_data['TagKategorie'] = hourly_data['TagKategorie'].map({0: 'Feiertag', 1: 'Werktag'})
+
+        fig = px.line(
+            hourly_data,
+            x='Stunde',
+            y='counts',
+            color='TagKategorie',
+            title="Unfälle pro Stunde: Feiertag vs. Werktag",   
+            labels={"TagKategorie": "Tagkategorie"}
+        )
+        fig.update_traces(mode='lines+markers')  # Optional for clearer visualization
     return fig
+
+
 
 
 # Callback 2: Pie Chart for Accident Types by Weekday (monthly/year filter)
