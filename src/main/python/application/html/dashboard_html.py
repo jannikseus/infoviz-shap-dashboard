@@ -8,7 +8,7 @@ from src.main.python.application.html.html_element_loader import date_picker_ran
     bar_chart_accidents_by_vehicle, bar_chart_accidents_by_type, pie_chart_accidents_dist, scatter_plot_correlations, \
     pie_chart_accident_types_by_year, \
     pie_chart_accident_types_by_day, parallel_coordinates_plot, \
-    confusion_matrix_heatmap, dropdown_select_features, interaction_selector,feature_selector
+    confusion_matrix_heatmap, dropdown_select_features, interaction_selector, feature_selector
 
 
 class Page(Enum):
@@ -153,7 +153,7 @@ def get_dashboard_layout(page: Page = Page.STATISTICAL_ANALYSIS):
                 dcc.Graph(id='shap-avg-plot', style={'margin': '20px'})
             ]),
 
-            # SHAP gesospatial map
+            # SHAP geospatial map
             html.H3("SHAP Geospatial Shap Value Visualization", style={"text-align": "center"}),
             html.Div([
                 dcc.Graph(id='geospatial-shap-map', style={'margin': '20px'})

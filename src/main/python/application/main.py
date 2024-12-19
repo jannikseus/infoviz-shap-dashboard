@@ -7,7 +7,7 @@ logging.basicConfig(level=logging.INFO)
 
 logger = logging.getLogger('dashboard')
 logger.info(f"Starte die Dash-App unter http://127.0.0.1:8050/")
-app = Dash(__name__, use_pages=True, suppress_callback_exceptions=True, external_stylesheets=[dbc.themes.MINTY])
+app = Dash(__name__, use_pages=True, suppress_callback_exceptions=True, external_stylesheets=[dbc.themes.LUX])
 
 app.layout = html.Div([
     html.H1("Dashboard: Analyse von Verkehrsunfalldaten in Mainz"),

@@ -9,7 +9,7 @@ layout = html.Div([
 ### Technologische Rahmenbedingungen
 - [x] Webanwendung
 - [x] Einsatz von Visualisierungs-API, die mit den Dozenten abgestimmt ist
-- [ ] Einsatz von ML/KI basierten Tools für Visualisierungen zulässig, ggf. sogar gewünscht, sofern dies klar bei den Ergebnissen dargestellt ist
+- [x] (nur beim Entwickeln nicht in der Anwendung selbst) Einsatz von ML/KI basierten Tools für Visualisierungen zulässig, ggf. sogar gewünscht, sofern dies klar bei den Ergebnissen dargestellt ist
 - [x] Verständnis/Bezüge zwischen den genutzten Visualisierungen und den theoretischen Einordnungen aus der Vorlesung
     
 ### Grundlegende Visualisierung
@@ -26,8 +26,11 @@ layout = html.Div([
 - [x] Versch. Visualisierungsformen testen und diskutieren z.B. Wie viele Features kann man sinnvoll auf einmal darstellen?
 - [x] Lösen der Darstellung als punktuelle oder flächenmäßige Visualisierung
 - [ ] Lösen der Darstellung als flächenmäßige Visualisierung
-- [ ] Integration der Modellunsicherheit in die Visualisierung
+- [x] Integration der Modellunsicherheit in die Visualisierung
 
+### Sonstiges
+ - [ ] Sortieren der Werte bei farblichen Markierungen für besseres Vergleichen der Datenpunkte
+ - [ ] Zusammenführen einzelner Visualisierungen in eine Gesamtvisualisierung
 ## Hintergrund dieses Projektes
 
 Es wurde eine Machine Learning Modell (XGBoost) entwickelt, welches Verkehrsunfälle nach ihrem Ausgang klassifiziert. Faktoren wie Licht, Straßenbeschaffenheit oder

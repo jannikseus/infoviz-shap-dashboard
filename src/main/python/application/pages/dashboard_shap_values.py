@@ -355,6 +355,9 @@ def update_shap_bar_plot(target_class):
     Input('feature-dropdown', 'value')
 )
 def update_geospatial_map(selected_feature):
+    # Ensure both columns are converted to string before concatenation
+    data['hover_text'] = data['Unfallklasse Bestimmt'].astype(str) + '<br>Unsicherheits-Score: ' + data['Unsicherheits-Score'].astype(str)
+
     # Create scatter map
     fig = go.Figure(go.Scattermapbox(
         lat=data['Latitude'],
@@ -367,7 +370,7 @@ def update_geospatial_map(selected_feature):
             showscale=True,
             colorbar=dict(title="SHAP Value")
         ),
-        text=data['Unfallklasse Bestimmt'],  # Add hover info (prediction class)
+        text=data['hover_text'],  # Hover info with both classes and Unsicherheits-Score
     ))
 
     # Update map layout
@@ -375,6 +378,12 @@ def update_geospatial_map(selected_feature):
         mapbox_style="carto-positron",  # Choose a map style
         mapbox_center={"lat": data['Latitude'].mean(), "lon": data['Longitude'].mean()},
         mapbox_zoom=9,
-        title=f"SHAP Values for {selected_feature}"
+        mapbox=dict(
+            zoom=9,
+            center=dict(lat=data['Latitude'].mean(), lon=data['Longitude'].mean()),
+            accesstoken="your_mapbox_access_token"
+        ),
+        title=f"SHAP Values für ausgewählte Features",
+        dragmode="zoom"  # Enable zoom interaction
     )
     return fig
