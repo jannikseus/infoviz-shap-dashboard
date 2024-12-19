@@ -8,7 +8,7 @@ from src.main.python.application.html.html_element_loader import date_picker_ran
     bar_chart_accidents_by_vehicle, bar_chart_accidents_by_type, pie_chart_accidents_dist, scatter_plot_correlations, \
     pie_chart_accident_types_by_year, \
     pie_chart_accident_types_by_day, parallel_coordinates_plot, \
-    confusion_matrix_heatmap, dropdown_select_features
+    confusion_matrix_heatmap, dropdown_select_features, interaction_selector,feature_selector
 
 
 class Page(Enum):
@@ -20,21 +20,21 @@ class Page(Enum):
 def get_dashboard_layout(page: Page = Page.STATISTICAL_ANALYSIS):
     if page == Page.STATISTICAL_ANALYSIS:
         return html.Div([
-            html.H1("Dashboard: Verkehrsunfalldaten"),
+            html.H2("Explorative und statistische Analyse"),
 
             # DatePickerRange für Zeitraum
-            #date_picker_range,
+            # date_picker_range,
 
             # Dropdown für Unfalltypen
-            #dropdown_crash_types,
+            # dropdown_crash_types,
 
             # Dropdown für Fahrzeugtypen
-           # dropdown_car_types,
+            # dropdown_car_types,
 
             # Heatmap anzeigen
-            #dcc.Graph(id='heatmap'),
+            # dcc.Graph(id='heatmap'),
 
-            #dcc.Graph(id='pie-chart'),
+            # dcc.Graph(id='pie-chart'),
 
             #### IBRAHIM
 
@@ -69,8 +69,7 @@ def get_dashboard_layout(page: Page = Page.STATISTICAL_ANALYSIS):
             scatter_plot_correlations,
             html.Div(id='scatter-speed-accidents-container', children=[dcc.Graph(id='scatter-speed-accidents')]),
 
-
-                 # DatePickerRange für Zeitraum
+            # DatePickerRange für Zeitraum
             date_picker_range,
 
             # Dropdown für Unfalltypen
@@ -81,7 +80,6 @@ def get_dashboard_layout(page: Page = Page.STATISTICAL_ANALYSIS):
 
             # Heatmap anzeigen
             dcc.Graph(id='heatmap'),
-          
 
             dcc.Graph(id='pie-chart'),
 
@@ -89,7 +87,7 @@ def get_dashboard_layout(page: Page = Page.STATISTICAL_ANALYSIS):
 
     if page == Page.MACHINE_LEARNING:
         return html.Div([
-            html.H1("Dashboard: Verkehrsunfalldaten"),
+            html.H2("Analyse der ML-Daten"),
 
             # 4. Parallel Coordinates Plot
             parallel_coordinates_plot,
@@ -102,8 +100,8 @@ def get_dashboard_layout(page: Page = Page.STATISTICAL_ANALYSIS):
 
     if page == Page.SHAP_ANALYSIS:
         return html.Div([
-            html.H1("Dashboard: Verkehrsunfalldaten"),
-            # SHAP Waterfall Section
+            html.H2("Analyse der Shap-Values"),
+            # SHAP Waterfall
             html.H3("SHAP Waterfall Plot", style={'margin-top': '40px'}),
 
             # Radio Items to select SHAP class (0, 1, 2)
@@ -131,9 +129,33 @@ def get_dashboard_layout(page: Page = Page.STATISTICAL_ANALYSIS):
             # SHAP Force Plot
             html.H3("SHAP Force Plot", style={"text-align": "center"}),
 
-            # html.Div([
-            #     dcc.Graph(id='shap-force-plot')
-            # ], style={'margin': '20px'}),
+            html.Div([
+                dcc.Graph(id='shap-force-plot')
+            ], style={'margin': '20px'}),
 
+            # SHAP Dependence Plot
+            html.H3("SHAP Dependence Plot", style={"text-align": "center"}),
+            feature_selector,
+            interaction_selector,
+            html.Div([
+                dcc.Graph(id='shap-dependence-plot', style={'margin': '20px'}),
+            ]),
 
+            # SHAP heatmap
+            html.H3("SHAP Heatmap", style={"text-align": "center"}),
+            html.Div([
+                dcc.Graph(id='shap-heatmap-plot', style={'margin': '20px'})
+            ]),
+
+            # SHAP bar plot
+            html.H3("SHAP Bar Plot", style={"text-align": "center"}),
+            html.Div([
+                dcc.Graph(id='shap-avg-plot', style={'margin': '20px'})
+            ]),
+
+            # SHAP gesospatial map
+            html.H3("SHAP Geospatial Shap Value Visualization", style={"text-align": "center"}),
+            html.Div([
+                dcc.Graph(id='geospatial-shap-map', style={'margin': '20px'})
+            ])
         ])

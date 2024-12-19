@@ -1,6 +1,6 @@
 from dash import dcc, html
 
-from src.main.python.application.data.data_loader import data, attributes, shap_classes, get_shap_column_names
+from src.main.python.application.data.data_loader import data, attributes, shap_classes
 
 date_picker_range = dcc.DatePickerRange(id='date-range-picker', start_date=data['Datum'].min().date(),
                                         end_date=data['Datum'].max().date(), display_format='DD.MM.YYYY',
@@ -19,7 +19,7 @@ dropdown_car_types = dcc.Dropdown(id='vehicle-type-filter',
                                   placeholder="Wähle Fahrzeugtyp aus", multi=True, style={'margin-bottom': '20px'})
 ##### SHAP waterfall
 radio_items_shap_class = dcc.RadioItems(id='shap-target-radio-items',
-                                        options=[{'label': f'Shap Klasse {i}\t\t\t', 'value': i} for i in
+                                        options=[{'label': f'Shap Klasse {i}', 'value': i} for i in
                                                  range(len(shap_classes))],
                                         style={'width': '50%', 'margin-bottom': '20px'}, value=0)
 
@@ -44,7 +44,24 @@ dropdown_select_features = html.Div([
 # Graph for SHAP summary plot
 graph_shap_summary = dcc.Graph(id="shap-summary-plot")
 
-#force_shap_graph = dcc.Graph(id='shap-force-plot')
+force_shap_graph = dcc.Graph(id='shap-force-plot')
+
+feature_selector = dcc.Dropdown(
+    id='feature-selector',
+    options=[{'label': attr, 'value': attr} for attr in attributes],
+    placeholder="Select a feature for x-axis",
+    value=attributes[0],  # Default to the first feature
+    style={'width': '50%', 'margin-bottom': '10px'}
+)
+
+interaction_selector = dcc.Dropdown(
+    id='interaction-selector',
+    options=[{'label': attr, 'value': attr} for attr in attributes],
+    placeholder="Optional: Select a feature to color by",
+    value=None,
+    style={'width': '50%', 'margin-bottom': '10px'})
+
+
 
 ###ibrahim
 
@@ -53,7 +70,8 @@ line_chart_accidents_per_hour = html.Div([
     html.Label("Wählen Sie die Art des Tages:"),
     dcc.Dropdown(
         id='day-type-dropdown',
-        options=[{'label': 'Feiertag', 'value': 0}, {'label': 'Werktag', 'value': 1},{'label': 'Werktag & Feiertag', 'value': 2}],
+        options=[{'label': 'Feiertag', 'value': 0}, {'label': 'Werktag', 'value': 1},
+                 {'label': 'Werktag & Feiertag', 'value': 2}],
         value=1)
 ])
 # Callback 2: Pie Chart for Accident Types by Weekday (monthly/year filter)

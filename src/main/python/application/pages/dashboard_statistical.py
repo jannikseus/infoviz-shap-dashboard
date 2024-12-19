@@ -4,22 +4,11 @@ import plotly.express as px
 import logging.config
 
 from src.main.python.application.html.dashboard_html import get_dashboard_layout, Page
-from src.main.python.application.data.data_loader import data
+from src.main.python.application.data.data_loader import data, color_mapping
 
 logger = logging.getLogger('statistics dashboard')
 dash.register_page(__name__, path='/dashboard/statistical-analysis')
 layout = get_dashboard_layout(Page.STATISTICAL_ANALYSIS)
-
-# Color mapping to ensure consistent colors across visualizations
-color_mapping = {
-    "Fahrunfall": "#1f77b4",  # Blue
-    "Abbiegeunfall": "#ff7f0e",  # Orange
-    "Einbiegen / Kreuzen-Unfall": "#2ca02c",  # Green
-    "Überschreiten-Unfall": "#d62728",  # Red
-    "Unfall durch ruhenden Verkehr": "#9467bd",  # Purple
-    "Unfall im Längsverkehr": "#8c564b",  # Brown
-    "sonstiger Unfall": "#e377c2"  # Pink
-}
 
 
 @callback(

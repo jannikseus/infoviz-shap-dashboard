@@ -30,6 +30,23 @@ data['Datum'] = pd.to_datetime(data['Jahr'].astype(str) + '-' + data['Monat'].as
 logger.info("Datumsspalte (erste 2 Zeilen):")
 logger.info(data[['Jahr', 'Monat', 'Datum']].head(2))
 
+# transform Strassenart column to numerical with mapping {0: 'unclassified', 1: 'primary', 2: 'secondary', 3: 'residential', 4: 'motorway', 5: 'motorway_link', 6: 'path', 7: 'track', 8: 'trunk', 9: 'trunk_link', 10: 'construction'}
+strassenart_map = {
+    0: 'unclassified', 1: 'primary', 2: 'secondary', 3: 'residential', 4: 'motorway', 5: 'motorway_link', 6: 'path',
+    7: 'track', 8: 'trunk', 9: 'trunk_link', 10: 'construction'
+}
+#replace Strassenart column with numerical values
+data['Straßenart'] = data['Straßenart'].map(strassenart_map)
+# Color mapping to ensure consistent colors across visualizations
+color_mapping = {
+    "Fahrunfall": "#1f77b4",  # Blue
+    "Abbiegeunfall": "#ff7f0e",  # Orange
+    "Einbiegen / Kreuzen-Unfall": "#2ca02c",  # Green
+    "Überschreiten-Unfall": "#d62728",  # Red
+    "Unfall durch ruhenden Verkehr": "#9467bd",  # Purple
+    "Unfall im Längsverkehr": "#8c564b",  # Brown
+    "sonstiger Unfall": "#e377c2"  # Pink
+}
 
 def get_shap_column_names(shap_class=None, include_base=True):
     # 1. get_shap_column_names(shap_class=None, mode='full') -> returns SHAP column names (all classes, base value included)

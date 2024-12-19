@@ -1,5 +1,4 @@
 import dash
-import numpy as np
 import pandas as pd
 from dash import callback
 
@@ -8,7 +7,7 @@ import plotly.graph_objects as go
 import plotly.express as px
 
 from src.main.python.application.data.data_loader import  attributes
-from src.main.python.application.data.data_loader import get_shap_column_names, data
+from src.main.python.application.data.data_loader import get_shap_column_names, data, color_mapping
 from src.main.python.application.html.dashboard_html import get_dashboard_layout, Page
 
 logger = logging.getLogger('shap dashboard')
@@ -143,4 +142,239 @@ def update_shap_summary_plot(target_class):
     )
     fig.update_layout(height=600, xaxis_title="SHAP Value", yaxis_title="Feature")
 
+    return fig
+
+@callback(
+    Output('shap-force-plot', 'figure'),
+    [Input('shap-target-radio-items', 'value'),  # Target class
+     Input('sample-index-dropdown', 'value')]  # Selected sample index
+)
+def update_shap_force_plot(target_class, sample_index):
+    """
+    Generate a SHAP force plot for the selected class and sample index.
+    Args:
+        target_class (int): The selected target class (0, 1, 2).
+        sample_index (int): The index of the sample to visualize.
+    Returns:
+        plotly.graph_objects.Figure: A force plot visualizing SHAP values for a single prediction.
+    """
+    if sample_index is None:
+        return go.Figure()
+
+    # Extract relevant SHAP values for the target class
+    shap_columns = [f"SHAP_{target_class}_{attr}" for attr in attributes]
+    shap_values = data.iloc[sample_index][shap_columns].values
+    feature_values = data.iloc[sample_index][attributes].values
+    base_value = data.iloc[sample_index][f"Base-Value Klasse {target_class}"]
+    predicted_value = base_value + shap_values.sum()
+
+    # Prepare force plot data
+    contribution_df = pd.DataFrame({
+        'Feature': attributes,
+        'SHAP Value': shap_values,
+        'Feature Value': feature_values
+    })
+
+    # Sort features by absolute SHAP value (optional, for better visualization)
+    contribution_df = contribution_df.sort_values(by='SHAP Value', key=abs, ascending=False)
+
+    # Create horizontal bar chart (positive vs negative contributions)
+    fig = go.Figure()
+
+    # Add contributions (positive in green, negative in red)
+    fig.add_trace(go.Bar(
+        x=contribution_df['SHAP Value'],
+        y=contribution_df['Feature'],
+        orientation='h',
+        marker_color=contribution_df['SHAP Value'].apply(lambda x: 'green' if x > 0 else 'red'),
+        text=contribution_df['Feature Value'],  # Annotate with feature values
+        textposition='auto',
+        hoverinfo="y+x+text",
+    ))
+
+    # Add reference line for base value
+    fig.add_shape(
+        type="line",
+        x0=0,
+        x1=0,
+        y0=-1,  # Start above bars
+        y1=len(contribution_df['Feature']),
+        line=dict(color='black', dash='dot')
+    )
+
+    # Update layout
+    fig.update_layout(
+        title=f"SHAP Force Plot for Sample {sample_index}, Class {target_class}",
+        xaxis=dict(title="SHAP Value Contribution to Prediction"),
+        yaxis=dict(title="Feature"),
+        showlegend=False,
+        height=600
+    )
+
+    return fig
+
+@callback(
+    Output('shap-dependence-plot', 'figure'),
+    [Input('shap-target-radio-items', 'value'),  # Target class
+     Input('feature-selector', 'value'),         # Selected feature
+     Input('interaction-selector', 'value')]    # Feature to color by (interaction)
+)
+def update_shap_dependence_plot(target_class, selected_feature, interaction_feature):
+    """
+    Generate a SHAP dependence plot for the selected target class and feature.
+    Args:
+        target_class (int): The selected target class (0, 1, 2).
+        selected_feature (str): The selected feature for the x-axis.
+        interaction_feature (str): The feature for coloring points.
+    Returns:
+        plotly.graph_objects.Figure: A dependence plot visualizing SHAP values for a feature.
+    """
+    if selected_feature is None or target_class is None:
+        return px.scatter(title="Select a feature to generate the dependence plot.")
+
+    # Extract SHAP values and feature data
+    shap_column = f"SHAP_{target_class}_{selected_feature}"
+    shap_values = data[shap_column]
+    feature_values = data[selected_feature]
+
+    # Prepare hover data and optional interaction
+    hover_data = {f"{selected_feature} Value": feature_values}
+    if interaction_feature is not None:
+        interaction_values = data[interaction_feature]
+        hover_data[f"{interaction_feature} Value"] = interaction_values
+    else:
+        interaction_values = None
+
+    # Create the scatter plot
+    fig = px.scatter(
+        x=feature_values,
+        y=shap_values,
+        color=interaction_values,
+        labels={"x": selected_feature, "y": "SHAP Value"},
+        title=f"SHAP Dependence Plot ({selected_feature})",
+        color_continuous_scale="Viridis",
+        hover_data=hover_data,
+        category_orders={selected_feature: [0, 1]},  # Treat x-axis as discrete values
+    )
+
+    # Update layout
+    fig.update_layout(
+        xaxis=dict(title=f"{selected_feature} Value",         type="category",
+        tickmode="array",
+        tickvals=[0, 1],
+        ticktext=["0", "1"]),  # Optionally map to meaningful labels),
+        yaxis=dict(title="SHAP Value"),
+        height=600
+    )
+
+    return fig
+
+@callback(
+    Output('shap-heatmap-plot', 'figure'),
+    Input('shap-target-radio-items', 'value')
+)
+def update_shap_heatmap(target_class):
+    """
+    Update the SHAP Heatmap for the selected target class.
+    Args:
+        target_class (int): Selected target class (0, 1, or 2).
+    Returns:
+        plotly.graph_objects.Figure: A heatmap visualizing SHAP values.
+    """
+    # Filter SHAP values for the selected class
+    shap_columns = [f"SHAP_{target_class}_{attr}" for attr in attributes]
+    shap_values = data[shap_columns]
+
+    # Rename columns for clarity in the heatmap
+    shap_values.columns = attributes
+
+    # Create heatmap using Plotly Express
+    fig = px.imshow(
+        shap_values.T,  # Transpose for features on y-axis and samples on x-axis
+        color_continuous_scale='RdBu_r',  # Diverging colors for positive/negative SHAP values
+        aspect='auto',  # Adjust aspect ratio to fill space
+        labels={"x": "Samples", "y": "Features", "color": "SHAP Value"},
+        title=f"SHAP Heatmap for Class {target_class}"
+    )
+    fig.update_layout(
+        height=600,  # Height for readability
+        xaxis_title="Sample Index",
+        yaxis_title="Feature"
+    )
+
+    return fig
+
+
+@callback(
+    Output('shap-avg-plot', 'figure'),
+    Input('shap-target-radio-items', 'value')
+)
+def update_shap_bar_plot(target_class):
+    """
+    Update the SHAP Bar Plot for the selected target class.
+    Args:
+        target_class (int): Selected target class (0, 1, or 2).
+    Returns:
+        plotly.graph_objects.Figure: A bar plot visualizing SHAP values' feature importance.
+    """
+    # Filter SHAP values for the selected class
+    shap_columns = [f"SHAP_{target_class}_{attr}" for attr in attributes]
+    shap_values = data[shap_columns].copy()
+    shap_values.columns = attributes
+
+    # Calculate mean absolute SHAP values for each feature
+    mean_abs_shap = shap_values.abs().mean(axis=0)
+
+    # Create a DataFrame for sorting and plotting
+    shap_summary = mean_abs_shap.sort_values(ascending=False).reset_index()
+    shap_summary.columns = ["Feature", "Mean |SHAP Value|"]
+
+    # Create the bar plot using Plotly
+    fig = px.bar(
+        shap_summary,
+        x="Mean |SHAP Value|",
+        y="Feature",
+        orientation='h',
+        title=f"SHAP Feature Importance (Class {target_class})",
+        labels={"Mean |SHAP Value|": "Mean |SHAP Value|"},
+        color="Mean |SHAP Value|",
+        color_continuous_scale="Blues"
+    )
+
+    fig.update_layout(
+        height=600,
+        xaxis_title="Mean Absolute SHAP Value",
+        yaxis_title="Feature",
+        yaxis=dict(autorange="reversed")  # Reverse to rank features top-down
+    )
+
+    return fig
+
+@callback(
+    Output('geospatial-shap-map', 'figure'),
+    Input('feature-dropdown', 'value')
+)
+def update_geospatial_map(selected_feature):
+    # Create scatter map
+    fig = go.Figure(go.Scattermapbox(
+        lat=data['Latitude'],
+        lon=data['Longitude'],
+        mode='markers',
+        marker=dict(
+            size=12,
+            color=data[selected_feature],  # Color by selected SHAP feature
+            colorscale='Viridis',
+            showscale=True,
+            colorbar=dict(title="SHAP Value")
+        ),
+        text=data['Unfallklasse Bestimmt'],  # Add hover info (prediction class)
+    ))
+
+    # Update map layout
+    fig.update_layout(
+        mapbox_style="carto-positron",  # Choose a map style
+        mapbox_center={"lat": data['Latitude'].mean(), "lon": data['Longitude'].mean()},
+        mapbox_zoom=9,
+        title=f"SHAP Values for {selected_feature}"
+    )
     return fig
