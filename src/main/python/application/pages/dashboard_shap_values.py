@@ -6,12 +6,12 @@ import logging.config
 import plotly.graph_objects as go
 import plotly.express as px
 
-from src.main.python.application.data.data_loader import  attributes
-from src.main.python.application.data.data_loader import get_shap_column_names, data, color_mapping
+from src.main.python.application.data.data_loader import FEATURES
+from src.main.python.application.data.data_loader import get_shap_column_names, crash_data
 from src.main.python.application.html.dashboard_html import get_dashboard_layout, Page
 
 logger = logging.getLogger('shap dashboard')
-dash.register_page(__name__, path='/dashboard/shap-analysis')
+dash.register_page(__name__, path='/dashboard/shap')
 layout = get_dashboard_layout(Page.SHAP_ANALYSIS)
 
 from dash import Input, Output
@@ -29,8 +29,8 @@ def update_shap_waterfall(sample_index, target_class, selected_features):
     if sample_index is None or selected_features is None:
         return go.Figure()
 
-    names_with_base = get_shap_column_names(shap_class=target_class, include_base=True)
-    filtered_data = data[names_with_base].copy()
+    names_with_base = get_shap_column_names(data=crash_data.df, shap_class=target_class, include_base=True)
+    filtered_data = crash_data.df[names_with_base].copy()
 
     row = filtered_data.iloc[sample_index]
     base_value = row[f"Base-Value Klasse {target_class}"]
@@ -124,11 +124,11 @@ def update_shap_summary_plot(target_class):
     """
     Callback to update the SHAP summary plot for the selected class.
     """
-    columns = get_shap_column_names(shap_class=target_class, include_base=False)
-    shap_values = data[columns].values
-    shap_df = pd.DataFrame(shap_values, columns=attributes)
+    columns = get_shap_column_names(data=crash_data.df, shap_class=target_class, include_base=False)
+    shap_values = crash_data.df[columns].values
+    shap_df = pd.DataFrame(shap_values, columns=FEATURES)
     shap_df_long = shap_df.melt(var_name="Feature", value_name="SHAP Value")
-    feature_values = data[attributes].values.flatten(order='C')
+    feature_values = crash_data.df[FEATURES].values.flatten(order='C')
     shap_df_long['Feature Value'] = feature_values[:len(shap_df_long)]
 
     fig = px.strip(
@@ -162,15 +162,15 @@ def update_shap_force_plot(target_class, sample_index):
         return go.Figure()
 
     # Extract relevant SHAP values for the target class
-    shap_columns = [f"SHAP_{target_class}_{attr}" for attr in attributes]
-    shap_values = data.iloc[sample_index][shap_columns].values
-    feature_values = data.iloc[sample_index][attributes].values
-    base_value = data.iloc[sample_index][f"Base-Value Klasse {target_class}"]
+    shap_columns = [f"SHAP_{target_class}_{attr}" for attr in FEATURES]
+    shap_values = crash_data.df.iloc[sample_index][shap_columns].values
+    feature_values = crash_data.df.iloc[sample_index][FEATURES].values
+    base_value = crash_data.df.iloc[sample_index][f"Base-Value Klasse {target_class}"]
     predicted_value = base_value + shap_values.sum()
 
-    # Prepare force plot data
+    # Prepare force plot crash_data.df
     contribution_df = pd.DataFrame({
-        'Feature': attributes,
+        'Feature': FEATURES,
         'SHAP Value': shap_values,
         'Feature Value': feature_values
     })
@@ -232,15 +232,15 @@ def update_shap_dependence_plot(target_class, selected_feature, interaction_feat
     if selected_feature is None or target_class is None:
         return px.scatter(title="Select a feature to generate the dependence plot.")
 
-    # Extract SHAP values and feature data
+    # Extract SHAP values and feature crash_data.df
     shap_column = f"SHAP_{target_class}_{selected_feature}"
-    shap_values = data[shap_column]
-    feature_values = data[selected_feature]
+    shap_values = crash_data.df[shap_column]
+    feature_values = crash_data.df[selected_feature]
 
-    # Prepare hover data and optional interaction
+    # Prepare hover crash_data.df and optional interaction
     hover_data = {f"{selected_feature} Value": feature_values}
     if interaction_feature is not None:
-        interaction_values = data[interaction_feature]
+        interaction_values = crash_data.df[interaction_feature]
         hover_data[f"{interaction_feature} Value"] = interaction_values
     else:
         interaction_values = None
@@ -282,11 +282,11 @@ def update_shap_heatmap(target_class):
         plotly.graph_objects.Figure: A heatmap visualizing SHAP values.
     """
     # Filter SHAP values for the selected class
-    shap_columns = [f"SHAP_{target_class}_{attr}" for attr in attributes]
-    shap_values = data[shap_columns]
+    shap_columns = [f"SHAP_{target_class}_{attr}" for attr in FEATURES]
+    shap_values = crash_data.df[shap_columns]
 
     # Rename columns for clarity in the heatmap
-    shap_values.columns = attributes
+    shap_values.columns = FEATURES
 
     # Create heatmap using Plotly Express
     fig = px.imshow(
@@ -318,9 +318,9 @@ def update_shap_bar_plot(target_class):
         plotly.graph_objects.Figure: A bar plot visualizing SHAP values' feature importance.
     """
     # Filter SHAP values for the selected class
-    shap_columns = [f"SHAP_{target_class}_{attr}" for attr in attributes]
-    shap_values = data[shap_columns].copy()
-    shap_values.columns = attributes
+    shap_columns = [f"SHAP_{target_class}_{attr}" for attr in FEATURES]
+    shap_values = crash_data.df[shap_columns].copy()
+    shap_values.columns = FEATURES
 
     # Calculate mean absolute SHAP values for each feature
     mean_abs_shap = shap_values.abs().mean(axis=0)
@@ -356,31 +356,31 @@ def update_shap_bar_plot(target_class):
 )
 def update_geospatial_map(selected_feature):
     # Ensure both columns are converted to string before concatenation
-    data['hover_text'] = data['Unfallklasse Bestimmt'].astype(str) + '<br>Unsicherheits-Score: ' + data['Unsicherheits-Score'].astype(str)
+    crash_data.df['hover_text'] = crash_data.df['Unfallklasse Bestimmt'].astype(str) + '<br>Unsicherheits-Score: ' + crash_data.df['Unsicherheits-Score'].astype(str)
 
     # Create scatter map
     fig = go.Figure(go.Scattermapbox(
-        lat=data['Latitude'],
-        lon=data['Longitude'],
+        lat=crash_data.df['Latitude'],
+        lon=crash_data.df['Longitude'],
         mode='markers',
         marker=dict(
             size=12,
-            color=data[selected_feature],  # Color by selected SHAP feature
+            color=crash_data.df[selected_feature],  # Color by selected SHAP feature
             colorscale='Viridis',
             showscale=True,
             colorbar=dict(title="SHAP Value")
         ),
-        text=data['hover_text'],  # Hover info with both classes and Unsicherheits-Score
+        text=crash_data.df['hover_text'],  # Hover info with both classes and Unsicherheits-Score
     ))
 
     # Update map layout
     fig.update_layout(
         mapbox_style="carto-positron",  # Choose a map style
-        mapbox_center={"lat": data['Latitude'].mean(), "lon": data['Longitude'].mean()},
+        mapbox_center={"lat": crash_data.df['Latitude'].mean(), "lon": crash_data.df['Longitude'].mean()},
         mapbox_zoom=9,
         mapbox=dict(
             zoom=9,
-            center=dict(lat=data['Latitude'].mean(), lon=data['Longitude'].mean()),
+            center=dict(lat=crash_data.df['Latitude'].mean(), lon=crash_data.df['Longitude'].mean()),
             accesstoken="your_mapbox_access_token"
         ),
         title=f"SHAP Values für ausgewählte Features",

@@ -31,6 +31,7 @@ layout = html.Div([
 ### Sonstiges
  - [ ] Sortieren der Werte bei farblichen Markierungen für besseres Vergleichen der Datenpunkte
  - [ ] Zusammenführen einzelner Visualisierungen in eine Gesamtvisualisierung
+ - [ ] Verwendung alternativer Visualisierungen, die besser geeignet sind (Feedback?)
 ## Hintergrund dieses Projektes
 
 Es wurde eine Machine Learning Modell (XGBoost) entwickelt, welches Verkehrsunfälle nach ihrem Ausgang klassifiziert. Faktoren wie Licht, Straßenbeschaffenheit oder

@@ -1,13 +1,13 @@
 from dash import dcc, html
 
-from src.main.python.application.data.data_loader import data, attributes, shap_classes
+from src.main.python.application.data.data_loader import crash_data, FEATURES, SHAP_CLASSES
 
-date_picker_range = dcc.DatePickerRange(id='date-range-picker', start_date=data['Datum'].min().date(),
-                                        end_date=data['Datum'].max().date(), display_format='DD.MM.YYYY',
+date_picker_range = dcc.DatePickerRange(id='date-range-picker', start_date=crash_data.df['Datum'].min().date(),
+                                        end_date=crash_data.df['Datum'].max().date(), display_format='DD.MM.YYYY',
                                         style={'margin-bottom': '20px'})
 dropdown_crash_types = dcc.Dropdown(id='unfalltyp-filter',
                                     options=[{'label': label, 'value': label} for label in
-                                             data['Unfalltyp_Label'].unique()],
+                                             crash_data.df['Unfalltyp_Label'].unique()],
                                     placeholder="Wähle einen Unfalltyp aus", multi=True,
                                     style={'margin-bottom': '20px'})
 dropdown_car_types = dcc.Dropdown(id='vehicle-type-filter',
@@ -20,13 +20,13 @@ dropdown_car_types = dcc.Dropdown(id='vehicle-type-filter',
 ##### SHAP waterfall
 radio_items_shap_class = dcc.RadioItems(id='shap-target-radio-items',
                                         options=[{'label': f'Shap Klasse {i}', 'value': i} for i in
-                                                 range(len(shap_classes))],
+                                                 range(len(SHAP_CLASSES))],
                                         style={'width': '50%', 'margin-bottom': '20px'}, value=0)
 
 dropdown_shap_sample_index = html.Div([html.Label("Datenreihe auswählen:", style={'font-weight': 'bold'}),
                                        dcc.Dropdown(id='sample-index-dropdown',
                                                     options=[{'label': f'Reihe {i}', 'value': i} for i in
-                                                             range(len(data))],
+                                                             range(len(crash_data.df))],
                                                     placeholder="Datenreihe auswählen",
                                                     style={'width': '50%', 'margin-bottom': '20px'}, )])
 
@@ -34,9 +34,9 @@ dropdown_select_features = html.Div([
     html.Label("Features auswählen:", style={'font-weight': 'bold'}),
     dcc.Dropdown(
         id="feature-dropdown",
-        options=[{'label': "Alle auswählen", 'value': "all"}] + [{'label': col, 'value': col} for col in attributes],
+        options=[{'label': "Alle auswählen", 'value': "all"}] + [{'label': col, 'value': col} for col in FEATURES],
         multi=True,
-        value=attributes,  # Default selected features
+        value=FEATURES,  # Default selected features
         placeholder="Features auswählen"
     ),
 ])
@@ -48,15 +48,15 @@ force_shap_graph = dcc.Graph(id='shap-force-plot')
 
 feature_selector = dcc.Dropdown(
     id='feature-selector',
-    options=[{'label': attr, 'value': attr} for attr in attributes],
+    options=[{'label': attr, 'value': attr} for attr in FEATURES],
     placeholder="Select a feature for x-axis",
-    value=attributes[0],  # Default to the first feature
+    value=FEATURES[0],  # Default to the first feature
     style={'width': '50%', 'margin-bottom': '10px'}
 )
 
 interaction_selector = dcc.Dropdown(
     id='interaction-selector',
-    options=[{'label': attr, 'value': attr} for attr in attributes],
+    options=[{'label': attr, 'value': attr} for attr in FEATURES],
     placeholder="Optional: Select a feature to color by",
     value=None,
     style={'width': '50%', 'margin-bottom': '10px'})
@@ -81,7 +81,7 @@ pie_chart_accident_types_by_day = html.Div([
         id='year-month-dropdown',
         options=[{'label': 'All', 'value': 'All'}] +
                 [{'label': f"{year}-{month}", 'value': f"{year}-{month}"}
-                 for year in sorted(data['Jahr'].unique())
+                 for year in sorted(crash_data.df['Jahr'].unique())
                  for month in range(1, 13)],
         value='2019-9'  # القيمة الافتراضية
 
@@ -95,7 +95,7 @@ parallel_coordinates_plot = html.Div([
         html.Label("Wählen Sie die Spalten für das Parallel Coordinates Plot:"),
         dcc.Dropdown(
             id='parallel-coords-columns',
-            options=[{'label': col, 'value': col} for col in data.columns],
+            options=[{'label': col, 'value': col} for col in crash_data.df.columns],
             value=['Wahrscheinlichkeit Klasse 0',
                    'Wahrscheinlichkeit Klasse 1', 'Wahrscheinlichkeit Klasse 2', 'Unfallklasse Bestimmt',
                    'Unsicherheits-Score'],  # Default selected columns
@@ -143,7 +143,7 @@ pie_chart_accidents_dist = html.Div([
 #     html.Label("Wählen Sie die Unfallklasse:"),
 #     dcc.Dropdown(
 #         id='unfallklasse-dropdown',
-#         options=[{'label': 'All', 'value': 'All'}] + [{'label': str(value), 'value': value} for value in data['unfallklasse bestimmt'].unique()],
+#         options=[{'label': 'All', 'value': 'All'}] + [{'label': str(value), 'value': value} for value in crash_data.df['unfallklasse bestimmt'].unique()],
 #         value='All',  # القيمة الافتراضية هي 'All'
 #         clearable=False  # يمنع إزالة الخيار المحدد
 #     ),
