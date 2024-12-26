@@ -11,10 +11,36 @@ UNFALLTYP_MAPPING = {
     7: "Sonstiger Unfall"
 }
 
+UNFALLART_MAPPING ={
+    1: "Zusammenstoß mit anfahrendem/anhaltendem/ruhendem Fahrzeug",
+    2: "Zusammenstoß mit vorausfahrendem/wartendem Fahrzeug",
+    3: "Zusammenstoß mit seitlich in gleicher Richtung fahrendem Fahrzeug",
+    4: "Zusammenstoß mit entgegenkommendem Fahrzeug",
+    5: "Zusammenstoß mit einbiegendem/kreuzendem Fahrzeug",
+    6: "Zusammenstoß zwischen Fahrzeug und Fußgänger",
+    7: "Aufprall auf Fahrbahnhindernis",
+    8: "Abkommen von Fahrbahn nach rechts",
+    9: "Abkommen von Fahrbahn nach links",
+    0: "Unfall anderer Art"
+}
+
 STRASSENART_MAPPING = {
     0: 'unclassified', 1: 'primary', 2: 'secondary', 3: 'residential', 4: 'motorway', 5: 'motorway_link', 6: 'path',
     7: 'track', 8: 'trunk', 9: 'trunk_link', 10: 'construction'
 }
+
+LICHTVERHAELTNISSE_MAPPING = {
+    0: "Tageslicht",
+    1: "Dämmerung",
+    2: "Dunkelheit",
+}
+
+STRASSENVERHAELTNISSE_MAPPING = {
+    0: "trocken",
+    1: "nass, feucht, schlüpfrig",
+    2: "winterglatt",
+}
+
 
 COLOR_MAPPING = {
     "Fahrunfall": "#1f77b4",  # Blue
@@ -61,15 +87,23 @@ class CrashData:
             self.df['Datum'] = pd.to_datetime(self.df['Jahr'].astype(str) + '-' + self.df['Monat'].astype(str) + '-01',
                                               errors='coerce')
             self.df['Unfalltyp_Label'] = self.df['Unfalltyp'].map(UNFALLTYP_MAPPING)
-            self.df['Straßenart'] = self.df['Straßenart'].map(STRASSENART_MAPPING)
+            self.df['Unfallart_Label'] = self.df['Unfallart'].map(UNFALLART_MAPPING)
+            self.df['Lichtverhältnisse_Label'] = self.df['Lichtverhältnisse'].map(LICHTVERHAELTNISSE_MAPPING)
+            self.df['Straßenverhältnisse_Label'] = self.df['Straßenverhältnisse'].map(STRASSENVERHAELTNISSE_MAPPING)
+            self.df['Straßenart_Label'] = self.df['Straßenart']
+            self.df['Straßenart'] = self.df['Straßenart_Label'].map(STRASSENART_MAPPING)
 
 
         except Exception as ex:
             sys.exit('Unable to load data file')
-        self.year_min, self.year_max = self.df['Jahr'].min().item(), self.df['Jahr'].max().item()
+        self.date_min, self.date_max = self.df['Datum'].min(), self.df['Datum'].max()
         self.center_long, self.center_lat = self.df['Longitude'].mean().item(), self.df[
             'Latitude'].mean().item()
         self.crashtype_list = self.df['Unfalltyp_Label'].unique().tolist()
+        self.crashkind_list = self.df['Unfallart_Label'].unique().tolist()
+        self.lightconditions_list = self.df['Lichtverhältnisse_Label'].unique().tolist()
+        self.streetconditions_list = self.df['Straßenverhältnisse_Label'].unique().tolist()
+        self.streettype_list = self.df['Straßenart_Label'].unique().tolist()
 
         self.shap_columns = get_shap_column_names(self.df, shap_class=None, include_base=True)
         self.shap_columns_no_base = get_shap_column_names(self.df, shap_class=None, include_base=True)
