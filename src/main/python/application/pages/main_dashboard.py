@@ -5,7 +5,9 @@ import dash
 from dash import html, dcc, Input, Output, State, callback
 import dash_bootstrap_components as dbc
 
-from src.main.python.application.data.data_loader import crash_data, UNFALLTYP_MAPPING, STRASSENART_MAPPING
+from src.main.python.application.data.data_loader import crash_data, UNFALLTYP_MAPPING, STRASSENART_MAPPING, \
+    STRASSENVERHAELTNISSE_MAPPING, LICHTVERHAELTNISSE_MAPPING, UNFALLART_MAPPING
+
 logger = logging.getLogger('main dashboard')
 dash.register_page(__name__, path='/dashboard')
 
@@ -31,7 +33,8 @@ color_discrete_map = dict(zip(crash_data.crashtype_list, px.colors.qualitative.P
         Input('streetconditions-check-list', 'value'),
         Input('streettype-check-list', 'value'),
     ])
-def plot_crash_location(date_range, crashtype_list, crashkind_list, light_conditions_list, street_conditions_list, streettype_list):
+def plot_crash_location(date_range, crashtype_list, crashkind_list, light_conditions_list, street_conditions_list,
+                        streettype_list):
     start_date = pd.to_datetime(f'{date_range[0]}-01-01')
     end_date = pd.to_datetime(f'{date_range[1]}-12-31')
 
@@ -161,6 +164,22 @@ rows = html.Div(
                                         children=[html.Li(f'{k}: {v}') for k, v in UNFALLTYP_MAPPING.items()],
                                         style={"marginBottom": "20px"}
                                     ),
+                                    html.H5("Unfallarten"),
+                                    html.Ul(
+                                        children=[html.Li(f'{k}: {v}') for k, v in UNFALLART_MAPPING.items()],
+                                        style={"marginBottom": "20px"}
+                                    ),
+                                    html.H5("Lichtverhältnisse"),
+                                    html.Ul(
+                                        children=[html.Li(f'{k}: {v}') for k, v in LICHTVERHAELTNISSE_MAPPING.items()],
+                                        style={"marginBottom": "20px"}
+                                    ),
+                                    html.H5("Straßenverhältnisse"),
+                                    html.Ul(
+                                        children=[html.Li(f'{k}: {v}') for k, v in
+                                                  STRASSENVERHAELTNISSE_MAPPING.items()],
+                                        style={"marginBottom": "20px"}
+                                    ),
                                     html.H5("Straßenarten"),
                                     html.Ul(
                                         children=[html.Li(f'{k}: {v}') for k, v in STRASSENART_MAPPING.items()],
@@ -192,7 +211,8 @@ rows = html.Div(
                             max=crash_data.date_max.year,
                             step=1,
                             value=[crash_data.date_min.year, crash_data.date_max.year],
-                            marks={crash_data.date_min.year: str(crash_data.date_min.year), crash_data.date_max.year: str(crash_data.date_max.year)},
+                            marks={crash_data.date_min.year: str(crash_data.date_min.year),
+                                   crash_data.date_max.year: str(crash_data.date_max.year)},
 
                             tooltip={'always_visible': True, 'placement': 'bottom'}
                         ),
