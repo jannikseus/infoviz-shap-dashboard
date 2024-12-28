@@ -17,69 +17,10 @@ dash.register_page(__name__, path='/dashboard')
 df = crash_data.df
 
 color_discrete_map = dict(zip(crash_data.crashtype_list, px.colors.qualitative.Plotly[:len(crash_data.crashtype_list)]))
+
 """ Create a figure containing the map layer superimposed with the car crashes data
     Parameters are for the data filtering according to the year range (year_range)
     and the crash type (type_list)
-"""
-
-
-@callback(
-    Output('mapbox', 'figure'),
-    [
-        Input('year-range-slider', 'value'),
-        Input('crashtype-check-list', 'value'),
-        Input('crashkind-check-list', 'value'),
-        Input('lightconditions-check-list', 'value'),
-        Input('streetconditions-check-list', 'value'),
-        Input('streettype-check-list', 'value'),
-    ])
-def plot_crash_location(date_range, crashtype_list, crashkind_list, light_conditions_list, street_conditions_list,
-                        streettype_list):
-    start_date = pd.to_datetime(f'{date_range[0]}-01-01')
-    end_date = pd.to_datetime(f'{date_range[1]}-12-31')
-
-    filtered_df = df[
-        (df['Datum'] >= start_date) &
-        (df['Datum'] <= end_date) &
-        (df['Unfalltyp_Label'].isin(crashtype_list)) &
-        (df['Unfallart_Label'].isin(crashkind_list)) &
-        (df['Straßenverhältnisse_Label'].isin(street_conditions_list)) &
-        (df['Lichtverhältnisse_Label'].isin(light_conditions_list)) &
-        (df['Straßenart_Label'].isin(streettype_list))
-        ]
-
-    fig = px.scatter_mapbox(
-        filtered_df,
-        lat=filtered_df['Latitude'], lon=filtered_df['Longitude'],
-        zoom=11, height=600, title=None, opacity=.5,
-        center={'lat': crash_data.center_lat, 'lon': crash_data.center_long},
-        mapbox_style="carto-positron",
-        hover_data={
-            'Datum': True,
-            'Unfalltyp_Label': True,
-            'Unfallart_Label': True,
-            'Lichtverhältnisse_Label': True,
-            'Straßenverhältnisse_Label': True,
-            'Straßenart_Label': True,
-
-            'Straßenart': False,
-            'Unfalltyp': False,
-            'Lichtverhältnisse': False,
-            'Straßenverhältnisse': False,
-            'Monat': False,
-            'Stunde': False,
-            'Latitude': False,
-            'Longitude': False
-        },
-        color_discrete_map=color_discrete_map  # Apply color mapping for consistent colors
-    )
-
-    fig.update_layout(margin={"r": 0, "l": 0, "b": 20})
-    fig['layout']['uirevision'] = 'unchanged'  # to preserve the ui setting such as zoom and panning in the update
-    return fig
-
-
-""" Create the layout of the web-based dashboard using dash bootstrap components and dash core components
 """
 
 rows = html.Div(
@@ -97,12 +38,20 @@ rows = html.Div(
                                 [
                                     dbc.Button("🝖 Filter", id="open-offcanvas-filter", n_clicks=0),
                                     dbc.Button("🛈 Legende", id="open-offcanvas-legend", n_clicks=0,
-                                               style={"marginLeft": "10px"})
+                                               style={"marginLeft": "10px"}),
+                                    dbc.Button("▶⏸ Play/Pause", id="play-button", n_clicks=0, style={'marginLeft': '20px'}),
                                 ],
                                 style={"marginLeft": "10px", "marginBottom": "10px"}
                                 # Align below and to the left of the map
                             ),
                             width="auto"
+                        ),
+
+                        dcc.Interval(
+                            id='interval-update',
+                            interval=1000,  # Update every second (adjust for desired speed)
+                            n_intervals=0,
+                            disabled=True
                         ),
 
                         dbc.Offcanvas(
@@ -206,18 +155,23 @@ rows = html.Div(
                     children=[
                         html.H6(children='Zeitachse', style={'marginBottom': '10px'}),
                         dcc.RangeSlider(
-                            id='year-range-slider',
-                            min=crash_data.date_min.year,
-                            max=crash_data.date_max.year,
-                            step=1,
-                            value=[crash_data.date_min.year, crash_data.date_max.year],
-                            marks={crash_data.date_min.year: str(crash_data.date_min.year),
-                                   crash_data.date_max.year: str(crash_data.date_max.year)},
-
-                            tooltip={'always_visible': True, 'placement': 'bottom'}
+                            id='month-range-slider',
+                            min=int(df['Datum'].min().timestamp()),
+                            max=int(df['Datum'].max().timestamp()),
+                            step=86400,  # One day in seconds
+                            value=[
+                                int(df['Datum'].min().timestamp()),
+                                int(df['Datum'].max().timestamp())
+                            ],
+                            marks={
+                                int(pd.Timestamp(date).timestamp()): {"label": date.strftime("%Y-%m-%d"),
+                                                                      "style": {"transform": "rotate(90deg)",
+                                                                                'marginTop': '25px'}}
+                                for date in sorted(df['Datum'].dt.date.unique())
+                            },
+                            tooltip={'always_visible': False, 'placement': 'bottom'}
                         ),
-                        html.Div(id='year-range-text', style={'marginTop': '10px'})  # Year range text feedback
-                    ],
+                        ],
                     style={'marginTop': '20px', 'paddingLeft': '10px', 'paddingRight': '20px'}
                 ),
                 width=12  # Slider spans full width
@@ -227,6 +181,65 @@ rows = html.Div(
 )
 
 layout = dbc.Container(rows, fluid=True)
+
+
+""" Create the layout of the web-based dashboard using dash bootstrap components and dash core components"""
+@callback(
+    Output('mapbox', 'figure'),
+    [
+        Input('month-range-slider', 'value'),
+        Input('crashtype-check-list', 'value'),
+        Input('crashkind-check-list', 'value'),
+        Input('lightconditions-check-list', 'value'),
+        Input('streetconditions-check-list', 'value'),
+        Input('streettype-check-list', 'value'),
+    ]
+)
+def plot_crash_location(date_range, crashtype_list, crashkind_list, light_conditions_list, street_conditions_list,
+                        streettype_list):
+    # Filter data based on other filter selections
+    filtered_df = df[
+        (df['Unfalltyp_Label'].isin(crashtype_list)) &
+        (df['Unfallart_Label'].isin(crashkind_list)) &
+        (df['Straßenverhältnisse_Label'].isin(street_conditions_list)) &
+        (df['Lichtverhältnisse_Label'].isin(light_conditions_list)) &
+        (df['Straßenart_Label'].isin(streettype_list))
+        ]
+
+
+    # Handle slider value timestamps
+    start_date = pd.Timestamp.fromtimestamp(date_range[0])
+    end_date = pd.Timestamp.fromtimestamp(date_range[1])
+    filtered_df = filtered_df[
+        (filtered_df['Datum'] >= start_date) &
+        (filtered_df['Datum'] <= end_date)
+        ]
+
+    # Build the map figure
+    fig = px.scatter_mapbox(
+        filtered_df,
+        lat='Latitude', lon='Longitude',
+        zoom=11, height=600,
+        title=None, opacity=.5,
+        center={'lat': crash_data.center_lat, 'lon': crash_data.center_long},
+        mapbox_style="carto-positron",
+        hover_data={
+            'Datum': True,
+            'Unfalltyp_Label': True,
+            'Unfallart_Label': True,
+            'Lichtverhältnisse_Label': True,
+            'Straßenverhältnisse_Label': True,
+            'Straßenart_Label': True,
+            'Latitude': False,
+            'Longitude': False
+        },
+        color_discrete_map=color_discrete_map
+    )
+
+    fig.update_layout(margin={"r": 0, "l": 0, "b": 20})
+    fig['layout']['uirevision'] = 'unchanged'
+
+    return fig
 
 
 # Callback for toggling the offcanvas
@@ -255,8 +268,33 @@ def toggle_offcanvas_legend(n_clicks, is_open):
 
 
 @callback(
-    Output('year-range-text', 'children'),
-    [Input('year-range-slider', 'value')]
+    Output("month-range-slider", "value"),
+    Input('interval-update', 'n_intervals'),
+    State('month-range-slider', 'value'),
+    prevent_initial_call=True,
 )
-def update_output(value):
-    return f'From {value[0]} to {value[1]}'
+def update_output(n_intervals, current_value):
+    start_timestamp = current_value[0]
+    max_timestamp = int(df['Datum'].max().timestamp())
+    min_timestamp = int(df['Datum'].min().timestamp())
+
+    # Compute new end timestamp based on intervals
+    increment_seconds = 30.44 * 24 * 60 * 60  # Approximate monthly increment in seconds
+    new_end_timestamp = min_timestamp + n_intervals * increment_seconds
+
+    # Ensure end timestamp does not exceed the max allowed range
+    if new_end_timestamp > max_timestamp:
+        new_end_timestamp = max_timestamp
+
+    # Return updated slider value
+    return [start_timestamp, int(new_end_timestamp)]
+
+@callback(
+    Output("interval-update", "disabled"),
+    Input("play-button", "n_clicks"),
+    State("interval-update", "disabled"),
+)
+def toggle(n, playing):
+    if n:
+        return not playing
+    return playing
