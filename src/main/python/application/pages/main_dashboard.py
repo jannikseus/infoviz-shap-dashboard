@@ -37,7 +37,6 @@ slider_marks = {
 
 rows = html.Div(
     [
-
         dbc.Row(
             dbc.Col(
                 html.Div(
@@ -47,17 +46,27 @@ rows = html.Div(
                             id='uncertainty-score-slider',
                             min=0.28,
                             max=1,
-                            step=None,#0.05,
+                            step=0.01,
                             value=[0.28, 1],
-                            marks={0.3: '<30%', 0.4: '40%', 0.5: '50%', 0.6: '60%',
+                            marks={0.28: '<30%', 0.4: '40%', 0.5: '50%', 0.6: '60%',
                                    0.7: '70%', 0.8: '80%', 0.9: '90%', 1: '100%'},
+                            tooltip={'always_visible': False, 'placement': 'bottom'}
+                        ),
+                        html.H6("Tageszeit", style={'marginBottom': '10px'}),
+                        dcc.RangeSlider(
+                            id='daytime-range-slider',
+                            min=0,
+                            max=23,
+                            step=1,
+                            value=[0, 23],
+                            marks={i: f'{str(i).zfill(2)}:00' for i in range(0, 24) if i % 2 == 0},
                             tooltip={'always_visible': False, 'placement': 'bottom'}
                         ),
                     ],
                     style={'marginBottom': '20px'}
                 ),
-                width=3,
-            )
+                width=5,
+            ),
         ),
 
         # Row for the map and crash types filter
@@ -200,7 +209,7 @@ rows = html.Div(
                             tooltip={'always_visible': False, 'placement': 'bottom'}
                         ),
                     ],
-                    #style={'marginTop': '20px', 'paddingLeft': '10px', 'paddingRight': '20px'}
+                    # style={'marginTop': '20px', 'paddingLeft': '10px', 'paddingRight': '20px'}
                 ),
                 width=12,  # Slider spans full width
             )
@@ -222,11 +231,11 @@ layout = dbc.Container(rows, fluid=True)
         Input('lightconditions-check-list', 'value'),
         Input('streetconditions-check-list', 'value'),
         Input('streettype-check-list', 'value'),
-        Input('uncertainty-score-slider', 'value'),  # New input for uncertainty range
-    ]
+        Input('uncertainty-score-slider', 'value'),
+        Input('daytime-range-slider', 'value'), ]
 )
 def plot_crash_location(date_range, crashtype_list, crashkind_list, light_conditions_list, street_conditions_list,
-                        streettype_list, uncertainty_range):
+                        streettype_list, uncertainty_range, daytime_range):
     start_date, end_date = unique_dates[date_range[0]], unique_dates[date_range[1]]
     min_uncertainty, max_uncertainty = uncertainty_range
 
@@ -240,7 +249,9 @@ def plot_crash_location(date_range, crashtype_list, crashkind_list, light_condit
         (df['Datum'] >= start_date) &
         (df['Datum'] <= end_date) &
         (df['Unsicherheits-Score'] >= min_uncertainty) &
-        (df['Unsicherheits-Score'] <= max_uncertainty)
+        (df['Unsicherheits-Score'] <= max_uncertainty) &
+        (df['Stunde'] >= daytime_range[0]) &
+        (df['Stunde'] <= daytime_range[1])
         ]
 
     # Build the map figure
