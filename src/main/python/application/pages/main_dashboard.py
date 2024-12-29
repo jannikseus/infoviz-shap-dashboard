@@ -18,6 +18,18 @@ df = crash_data.df
 
 color_discrete_map = dict(zip(crash_data.crashtype_list, px.colors.qualitative.Plotly[:len(crash_data.crashtype_list)]))
 
+unique_months = sorted(df['Datum'].dt.to_period('M').unique())
+unique_dates = [pd.Timestamp(str(month) + "-01") for month in unique_months]
+slider_marks = {
+    i: {
+        'label': str(date.month_name()[:3]) + str(date.year),
+        'style': {
+            'marginTop': '45px',
+            'transform': 'rotate(90deg) translateX(-50%)',
+            'textAlign': 'left',
+        }
+    } for i, date in enumerate(unique_dates)}
+
 """ Create a figure containing the map layer superimposed with the car crashes data
     Parameters are for the data filtering according to the year range (year_range)
     and the crash type (type_list)
@@ -39,7 +51,8 @@ rows = html.Div(
                                     dbc.Button("🝖 Filter", id="open-offcanvas-filter", n_clicks=0),
                                     dbc.Button("🛈 Legende", id="open-offcanvas-legend", n_clicks=0,
                                                style={"marginLeft": "10px"}),
-                                    dbc.Button("▶⏸ Play/Pause", id="play-button", n_clicks=0, style={'marginLeft': '20px'}),
+                                    dbc.Button("▶⏸ Play/Pause", id="play-button", n_clicks=0,
+                                               style={'marginLeft': '20px'}),
                                 ],
                                 style={"marginLeft": "10px", "marginBottom": "10px"}
                                 # Align below and to the left of the map
@@ -156,25 +169,17 @@ rows = html.Div(
                         html.H6(children='Zeitachse', style={'marginBottom': '10px'}),
                         dcc.RangeSlider(
                             id='month-range-slider',
-                            min=int(df['Datum'].min().timestamp()),
-                            max=int(df['Datum'].max().timestamp()),
-                            step=86400,  # One day in seconds
-                            value=[
-                                int(df['Datum'].min().timestamp()),
-                                int(df['Datum'].max().timestamp())
-                            ],
-                            marks={
-                                int(pd.Timestamp(date).timestamp()): {"label": date.strftime("%Y-%m-%d"),
-                                                                      "style": {"transform": "rotate(90deg)",
-                                                                                'marginTop': '25px'}}
-                                for date in sorted(df['Datum'].dt.date.unique())
-                            },
+                            min=0,
+                            max=len(unique_dates) - 1,
+                            step=1,
+                            value=[0, len(unique_dates) - 1],
+                            marks=slider_marks,
                             tooltip={'always_visible': False, 'placement': 'bottom'}
                         ),
-                        ],
-                    style={'marginTop': '20px', 'paddingLeft': '10px', 'paddingRight': '20px'}
+                    ],
+                    #style={'marginTop': '20px', 'paddingLeft': '10px', 'paddingRight': '20px'}
                 ),
-                width=12  # Slider spans full width
+                width=12,  # Slider spans full width
             )
         ),
     ]
@@ -182,8 +187,9 @@ rows = html.Div(
 
 layout = dbc.Container(rows, fluid=True)
 
-
 """ Create the layout of the web-based dashboard using dash bootstrap components and dash core components"""
+
+
 @callback(
     Output('mapbox', 'figure'),
     [
@@ -197,22 +203,16 @@ layout = dbc.Container(rows, fluid=True)
 )
 def plot_crash_location(date_range, crashtype_list, crashkind_list, light_conditions_list, street_conditions_list,
                         streettype_list):
+    start_date, end_date = unique_dates[date_range[0]], unique_dates[date_range[1]]
     # Filter data based on other filter selections
     filtered_df = df[
         (df['Unfalltyp_Label'].isin(crashtype_list)) &
         (df['Unfallart_Label'].isin(crashkind_list)) &
         (df['Straßenverhältnisse_Label'].isin(street_conditions_list)) &
         (df['Lichtverhältnisse_Label'].isin(light_conditions_list)) &
-        (df['Straßenart_Label'].isin(streettype_list))
-        ]
-
-
-    # Handle slider value timestamps
-    start_date = pd.Timestamp.fromtimestamp(date_range[0])
-    end_date = pd.Timestamp.fromtimestamp(date_range[1])
-    filtered_df = filtered_df[
-        (filtered_df['Datum'] >= start_date) &
-        (filtered_df['Datum'] <= end_date)
+        (df['Straßenart_Label'].isin(streettype_list)) &
+        (df['Datum'] >= start_date) &
+        (df['Datum'] <= end_date)
         ]
 
     # Build the map figure
@@ -273,21 +273,16 @@ def toggle_offcanvas_legend(n_clicks, is_open):
     State('month-range-slider', 'value'),
     prevent_initial_call=True,
 )
-def update_output(n_intervals, current_value):
-    start_timestamp = current_value[0]
-    max_timestamp = int(df['Datum'].max().timestamp())
-    min_timestamp = int(df['Datum'].min().timestamp())
+def update_slider(n_intervals, current_value):
+    start_idx, end_idx = current_value
+    end_idx = end_idx + 1
 
-    # Compute new end timestamp based on intervals
-    increment_seconds = 30.44 * 24 * 60 * 60  # Approximate monthly increment in seconds
-    new_end_timestamp = min_timestamp + n_intervals * increment_seconds
+    # Reset to start or increment end_idx
+    if end_idx >= len(unique_dates):
+        # Optionally loop back or stop
+        end_idx = 0
+    return [start_idx, end_idx]
 
-    # Ensure end timestamp does not exceed the max allowed range
-    if new_end_timestamp > max_timestamp:
-        new_end_timestamp = max_timestamp
-
-    # Return updated slider value
-    return [start_timestamp, int(new_end_timestamp)]
 
 @callback(
     Output("interval-update", "disabled"),
