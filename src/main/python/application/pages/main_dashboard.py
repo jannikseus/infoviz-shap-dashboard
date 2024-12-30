@@ -76,9 +76,11 @@ rows = html.Div(
 
                     html.Div(
                         children=[
-                            html.H6("Confusion Matrix: Unfallklasse Wahr ↔ Bestimmt", style={'marginBottom': '0px', 'marginTop': '0px'}),
+                            html.H6("Confusion Matrix: Unfallklasse Wahr ↔ Bestimmt",
+                                    style={'marginBottom': '0px', 'marginTop': '0px'}),
                             dcc.Store(id='confusion-matrix-filters', data={'filters': initial_filters}),
-                            dcc.Graph(id='interactive-confusion-matrix', config={'displayModeBar': False}, style={'width': '80%', 'height': '350px'}),
+                            dcc.Graph(id='interactive-confusion-matrix', config={'displayModeBar': False},
+                                      style={'width': '80%', 'height': '350px'}),
                         ],
                     ), width="auto")]),
 
@@ -250,31 +252,8 @@ layout = dbc.Container(rows, fluid=True)
 )
 def plot_crash_location(date_range, crashtype_list, crashkind_list, light_conditions_list, street_conditions_list,
                         streettype_list, uncertainty_range, daytime_range, confusion_matrix_store):
-    start_date, end_date = unique_dates[date_range[0]], unique_dates[date_range[1]]
-    min_uncertainty, max_uncertainty = uncertainty_range
-    active_confusion_matrix_filters = confusion_matrix_store.get('filters', [])
-    confusion_filter = pd.Series([False] * len(df))
-    for af in active_confusion_matrix_filters:
-        confusion_filter |= (
-                (df['Unfallklasse Wahr'] == af['wahr']) &
-                (df['Unfallklasse Bestimmt'] == af['bestimmt'])
-        )
-
-    # Filter data based on other filter selections
-    filtered_df = df[
-        (df['Unfalltyp_Label'].isin(crashtype_list))
-        & (df['Unfallart_Label'].isin(crashkind_list))
-        & (df['Straßenverhältnisse_Label'].isin(street_conditions_list))
-        & (df['Lichtverhältnisse_Label'].isin(light_conditions_list))
-        & (df['Straßenart_Label'].isin(streettype_list))
-        & (df['Datum'] >= start_date)
-        & (df['Datum'] <= end_date)
-        & (df['Unsicherheits-Score'] >= min_uncertainty)
-        & (df['Unsicherheits-Score'] <= max_uncertainty)
-        & (df['Stunde'] >= daytime_range[0])
-        & (df['Stunde'] <= daytime_range[1])
-        & confusion_filter
-        ]
+    filtered_df = apply_filter_on_df(confusion_matrix_store, crashkind_list, crashtype_list, date_range, daytime_range,
+                                     light_conditions_list, street_conditions_list, streettype_list, uncertainty_range)
 
     # Build the map figure
     fig = px.scatter_mapbox(
@@ -301,6 +280,35 @@ def plot_crash_location(date_range, crashtype_list, crashkind_list, light_condit
     fig['layout']['uirevision'] = 'unchanged'
 
     return fig
+
+
+def apply_filter_on_df(confusion_matrix_store, crashkind_list, crashtype_list, date_range, daytime_range,
+                       light_conditions_list, street_conditions_list, streettype_list, uncertainty_range):
+    start_date, end_date = unique_dates[date_range[0]], unique_dates[date_range[1]]
+    min_uncertainty, max_uncertainty = uncertainty_range
+    active_confusion_matrix_filters = confusion_matrix_store.get('filters', [])
+    confusion_filter = pd.Series([False] * len(df))
+    for af in active_confusion_matrix_filters:
+        confusion_filter |= (
+                (df['Unfallklasse Wahr'] == af['wahr']) &
+                (df['Unfallklasse Bestimmt'] == af['bestimmt'])
+        )
+    # Filter data based on other filter selections
+    filtered_df = df[
+        (df['Unfalltyp_Label'].isin(crashtype_list))
+        & (df['Unfallart_Label'].isin(crashkind_list))
+        & (df['Straßenverhältnisse_Label'].isin(street_conditions_list))
+        & (df['Lichtverhältnisse_Label'].isin(light_conditions_list))
+        & (df['Straßenart_Label'].isin(streettype_list))
+        & (df['Datum'] >= start_date)
+        & (df['Datum'] <= end_date)
+        & (df['Unsicherheits-Score'] >= min_uncertainty)
+        & (df['Unsicherheits-Score'] <= max_uncertainty)
+        & (df['Stunde'] >= daytime_range[0])
+        & (df['Stunde'] <= daytime_range[1])
+        & confusion_filter
+        ]
+    return filtered_df
 
 
 # Callback for toggling the offcanvas
@@ -359,10 +367,23 @@ def toggle(n, playing):
 @callback(
     [Output('interactive-confusion-matrix', 'figure'),
      Output('confusion-matrix-filters', 'data')],
-    [Input('interactive-confusion-matrix', 'clickData')],
+    [
+        Input('month-range-slider', 'value'),
+        Input('uncertainty-score-slider', 'value'),
+        Input('daytime-range-slider', 'value'),
+        Input('crashtype-check-list', 'value'),
+        Input('crashkind-check-list', 'value'),
+        Input('lightconditions-check-list', 'value'),
+        Input('streetconditions-check-list', 'value'),
+        Input('streettype-check-list', 'value'),
+        Input('interactive-confusion-matrix', 'clickData')
+    ],
     [State('confusion-matrix-filters', 'data')]
 )
-def update_confusion_matrix(click_data, filter_store):
+def update_confusion_matrix(date_range,
+        uncertainty_range, daytime_range, crashtype_list, crashkind_list,
+        light_conditions_list, street_conditions_list, streettype_list, click_data, filter_store
+):
     active_filters = filter_store.get('filters', [])
     if not active_filters:
         active_filters = [
@@ -370,6 +391,8 @@ def update_confusion_matrix(click_data, filter_store):
             for wahr in [0, 1, 2]  # All values for Unfallklasse Wahr
             for bestimmt in [0, 1, 2]  # All values for Unfallklasse Bestimmt
         ]
+    filtered_df = apply_filter_on_df({'filters': active_filters}, crashkind_list, crashtype_list, date_range, daytime_range,
+                                     light_conditions_list, street_conditions_list, streettype_list, uncertainty_range)
 
     # Process click data for toggle functionality
     if click_data:
@@ -382,8 +405,8 @@ def update_confusion_matrix(click_data, filter_store):
 
     # Generate confusion matrix
     confusion_matrix = pd.crosstab(
-        crash_data.df['Unfallklasse Wahr'],
-        crash_data.df['Unfallklasse Bestimmt']
+        filtered_df['Unfallklasse Wahr'],
+        filtered_df['Unfallklasse Bestimmt']
     )
 
     # Create a mask for active filters
