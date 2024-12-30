@@ -1,4 +1,5 @@
 import pandas as pd
+import numpy as np
 import plotly.express as px
 import logging.config
 import dash
@@ -29,7 +30,11 @@ slider_marks = {
             'textAlign': 'left',
         }
     } for i, date in enumerate(unique_dates)}
-
+initial_filters = [
+    {'wahr': wahr, 'bestimmt': bestimmt}
+    for wahr in [0, 1, 2]
+    for bestimmt in [0, 1, 2]
+]
 """ Create a figure containing the map layer superimposed with the car crashes data
     Parameters are for the data filtering according to the year range (year_range)
     and the crash type (type_list)
@@ -38,7 +43,7 @@ slider_marks = {
 rows = html.Div(
     [
         dbc.Row(
-            dbc.Col(
+            [dbc.Col(
                 html.Div(
                     children=[
                         html.H6("Unsicherheits-Score", style={'marginBottom': '10px'}),
@@ -67,7 +72,15 @@ rows = html.Div(
                 ),
                 width=5,
             ),
-        ),
+                dbc.Col(
+
+                    html.Div(
+                        children=[
+                            html.H6("Confusion Matrix: Unfallklasse Wahr ↔ Bestimmt", style={'marginBottom': '0px', 'marginTop': '0px'}),
+                            dcc.Store(id='confusion-matrix-filters', data={'filters': initial_filters}),
+                            dcc.Graph(id='interactive-confusion-matrix', config={'displayModeBar': False}, style={'width': '80%', 'height': '350px'}),
+                        ],
+                    ), width="auto")]),
 
         # Row for the map and crash types filter
         dbc.Row(
@@ -80,11 +93,11 @@ rows = html.Div(
                         dbc.Col(
                             html.Div(
                                 [
-                                    dbc.Button("🝖 Filter", id="open-offcanvas-filter", n_clicks=0),
+                                    dbc.Button("🝖 Filter", id="open-offcanvas-filter", n_clicks=0,
+                                               style={"margin": "5px"}),
                                     dbc.Button("🛈 Legende", id="open-offcanvas-legend", n_clicks=0,
-                                               style={"marginLeft": "10px"}),
-                                    dbc.Button("▶⏸ Play/Pause", id="play-button", n_clicks=0,
-                                               style={'marginLeft': '20px'}),
+                                               style={"margin": "5px"}),
+                                    dbc.Button("▶⏸ Play/Pause", id="play-button", n_clicks=0, style={"margin": "5px"}),
                                 ],
                                 style={"marginLeft": "10px", "marginBottom": "10px"}
                                 # Align below and to the left of the map
@@ -216,7 +229,6 @@ rows = html.Div(
         ),
     ]
 )
-
 layout = dbc.Container(rows, fluid=True)
 
 """ Create the layout of the web-based dashboard using dash bootstrap components and dash core components"""
@@ -232,26 +244,36 @@ layout = dbc.Container(rows, fluid=True)
         Input('streetconditions-check-list', 'value'),
         Input('streettype-check-list', 'value'),
         Input('uncertainty-score-slider', 'value'),
-        Input('daytime-range-slider', 'value'), ]
+        Input('daytime-range-slider', 'value'),
+        Input('confusion-matrix-filters', 'data')
+    ]
 )
 def plot_crash_location(date_range, crashtype_list, crashkind_list, light_conditions_list, street_conditions_list,
-                        streettype_list, uncertainty_range, daytime_range):
+                        streettype_list, uncertainty_range, daytime_range, confusion_matrix_store):
     start_date, end_date = unique_dates[date_range[0]], unique_dates[date_range[1]]
     min_uncertainty, max_uncertainty = uncertainty_range
+    active_confusion_matrix_filters = confusion_matrix_store.get('filters', [])
+    confusion_filter = pd.Series([False] * len(df))
+    for af in active_confusion_matrix_filters:
+        confusion_filter |= (
+                (df['Unfallklasse Wahr'] == af['wahr']) &
+                (df['Unfallklasse Bestimmt'] == af['bestimmt'])
+        )
 
     # Filter data based on other filter selections
     filtered_df = df[
-        (df['Unfalltyp_Label'].isin(crashtype_list)) &
-        (df['Unfallart_Label'].isin(crashkind_list)) &
-        (df['Straßenverhältnisse_Label'].isin(street_conditions_list)) &
-        (df['Lichtverhältnisse_Label'].isin(light_conditions_list)) &
-        (df['Straßenart_Label'].isin(streettype_list)) &
-        (df['Datum'] >= start_date) &
-        (df['Datum'] <= end_date) &
-        (df['Unsicherheits-Score'] >= min_uncertainty) &
-        (df['Unsicherheits-Score'] <= max_uncertainty) &
-        (df['Stunde'] >= daytime_range[0]) &
-        (df['Stunde'] <= daytime_range[1])
+        (df['Unfalltyp_Label'].isin(crashtype_list))
+        & (df['Unfallart_Label'].isin(crashkind_list))
+        & (df['Straßenverhältnisse_Label'].isin(street_conditions_list))
+        & (df['Lichtverhältnisse_Label'].isin(light_conditions_list))
+        & (df['Straßenart_Label'].isin(streettype_list))
+        & (df['Datum'] >= start_date)
+        & (df['Datum'] <= end_date)
+        & (df['Unsicherheits-Score'] >= min_uncertainty)
+        & (df['Unsicherheits-Score'] <= max_uncertainty)
+        & (df['Stunde'] >= daytime_range[0])
+        & (df['Stunde'] <= daytime_range[1])
+        & confusion_filter
         ]
 
     # Build the map figure
@@ -332,3 +354,72 @@ def toggle(n, playing):
     if n:
         return not playing
     return playing
+
+
+@callback(
+    [Output('interactive-confusion-matrix', 'figure'),
+     Output('confusion-matrix-filters', 'data')],
+    [Input('interactive-confusion-matrix', 'clickData')],
+    [State('confusion-matrix-filters', 'data')]
+)
+def update_confusion_matrix(click_data, filter_store):
+    active_filters = filter_store.get('filters', [])
+    if not active_filters:
+        active_filters = [
+            {'wahr': wahr, 'bestimmt': bestimmt}
+            for wahr in [0, 1, 2]  # All values for Unfallklasse Wahr
+            for bestimmt in [0, 1, 2]  # All values for Unfallklasse Bestimmt
+        ]
+
+    # Process click data for toggle functionality
+    if click_data:
+        x, y = click_data['points'][0]['x'], click_data['points'][0]['y']
+        selected_filter = {'wahr': int(y), 'bestimmt': int(x)}
+        if selected_filter in active_filters:
+            active_filters.remove(selected_filter)  # Unselect
+        else:
+            active_filters.append(selected_filter)  # Select
+
+    # Generate confusion matrix
+    confusion_matrix = pd.crosstab(
+        crash_data.df['Unfallklasse Wahr'],
+        crash_data.df['Unfallklasse Bestimmt']
+    )
+
+    # Create a mask for active filters
+    mask = pd.DataFrame(False, index=confusion_matrix.index, columns=confusion_matrix.columns)
+    for af in active_filters:
+        mask.loc[af['wahr'], af['bestimmt']] = True
+
+    # Flatten data and mask for Plotly
+    flat_values = confusion_matrix.values.flatten()
+    flat_mask = mask.values.flatten()
+
+    # Adjust colors: Unselected cells get a fixed "gray" value
+    colors = ['gray' if not is_active else value
+              for value, is_active in zip(flat_values, flat_mask)]
+
+    # Reshape for heatmap
+    confusion_matrix_colored = pd.DataFrame(
+        data=np.array(colors).reshape(confusion_matrix.shape),
+        index=confusion_matrix.index,
+        columns=confusion_matrix.columns,
+    )
+
+    # Build figure
+    fig = px.imshow(
+        confusion_matrix,
+        labels=dict(x="Bestimmt", y="Wahr", color="Anzahl"),
+        color_continuous_scale="Blues"
+    )
+
+    # Apply grayed-out cells
+    fig.update_traces(
+        z=confusion_matrix_colored.values,
+        text=confusion_matrix.values,
+        texttemplate="%{text}",
+        showscale=True  # Keep scale for selected cells only
+    )
+    fig.layout.xaxis.fixedrange = True
+
+    return fig, {'filters': active_filters}
