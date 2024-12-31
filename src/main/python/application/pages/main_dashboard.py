@@ -73,16 +73,14 @@ rows = html.Div(
                 width=5,
             ),
                 dbc.Col(
-
                     html.Div(
                         children=[
-                            html.H6("Confusion Matrix: Unfallklasse Wahr ↔ Bestimmt",
-                                    style={'marginBottom': '0px', 'marginTop': '0px'}),
-                            dcc.Store(id='confusion-matrix-filters', data={'filters': initial_filters}),
                             dcc.Graph(id='interactive-confusion-matrix', config={'displayModeBar': False},
-                                      style={'width': '80%', 'height': '350px'}),
+                                      style={'margin': '0 auto', 'padding': '0', 'width': '250px', 'height': '250px',
+                                             'marginTop': '0px'}),
+                            dcc.Store(id='confusion-matrix-filters', data={'filters': initial_filters}),
                         ],
-                    ), width="auto")]),
+                    ), width='auto')]),
 
         # Row for the map and crash types filter
         dbc.Row(
@@ -381,9 +379,8 @@ def toggle(n, playing):
     [State('confusion-matrix-filters', 'data')]
 )
 def update_confusion_matrix(date_range,
-        uncertainty_range, daytime_range, crashtype_list, crashkind_list,
-        light_conditions_list, street_conditions_list, streettype_list, click_data, filter_store
-):
+                            uncertainty_range, daytime_range, crashtype_list, crashkind_list,
+                            light_conditions_list, street_conditions_list, streettype_list, click_data, filter_store):
     active_filters = filter_store.get('filters', [])
     if not active_filters:
         active_filters = [
@@ -391,8 +388,6 @@ def update_confusion_matrix(date_range,
             for wahr in [0, 1, 2]  # All values for Unfallklasse Wahr
             for bestimmt in [0, 1, 2]  # All values for Unfallklasse Bestimmt
         ]
-    filtered_df = apply_filter_on_df({'filters': active_filters}, crashkind_list, crashtype_list, date_range, daytime_range,
-                                     light_conditions_list, street_conditions_list, streettype_list, uncertainty_range)
 
     # Process click data for toggle functionality
     if click_data:
@@ -403,46 +398,79 @@ def update_confusion_matrix(date_range,
         else:
             active_filters.append(selected_filter)  # Select
 
-    # Generate confusion matrix
+    # Apply active filters and generate filtered DataFrame
+    filtered_df = apply_filter_on_df(
+        {'filters': active_filters},
+        crashkind_list, crashtype_list, date_range, daytime_range,
+        light_conditions_list, street_conditions_list, streettype_list,
+        uncertainty_range
+    )
+
+    # Generate the confusion matrix
     confusion_matrix = pd.crosstab(
         filtered_df['Unfallklasse Wahr'],
         filtered_df['Unfallklasse Bestimmt']
     )
 
+    # Force confusion matrix to always remain 3x3
+    full_index = [0, 1, 2]  # Wahr categories
+    full_columns = [0, 1, 2]  # Bestimmt categories
+    confusion_matrix = confusion_matrix.reindex(index=full_index, columns=full_columns, fill_value=0)
+
     # Create a mask for active filters
-    mask = pd.DataFrame(False, index=confusion_matrix.index, columns=confusion_matrix.columns)
+    mask = pd.DataFrame(False, index=full_index, columns=full_columns)
     for af in active_filters:
         mask.loc[af['wahr'], af['bestimmt']] = True
 
-    # Flatten data and mask for Plotly
-    flat_values = confusion_matrix.values.flatten()
-    flat_mask = mask.values.flatten()
+    # Adjust color and visibility of unselected cells
+    visible_data = confusion_matrix.where(mask, other=0)  # Unselected cells become "0" but retain layout
+    hover_text = confusion_matrix.values  # Retain text for display in all cells
 
-    # Adjust colors: Unselected cells get a fixed "gray" value
-    colors = ['gray' if not is_active else value
-              for value, is_active in zip(flat_values, flat_mask)]
-
-    # Reshape for heatmap
-    confusion_matrix_colored = pd.DataFrame(
-        data=np.array(colors).reshape(confusion_matrix.shape),
-        index=confusion_matrix.index,
-        columns=confusion_matrix.columns,
-    )
-
-    # Build figure
+    # Build the Plotly heatmap figure
     fig = px.imshow(
-        confusion_matrix,
-        labels=dict(x="Bestimmt", y="Wahr", color="Anzahl"),
-        color_continuous_scale="Blues"
+        visible_data,
+        labels=dict(x="Unfallklasse Bestimmt", y="Unfallklasse Wahr", color="Anzahl"),
+        title="Confusion Matrix",
+        color_continuous_scale="Blues",
+        text_auto=True,  # Ensure numbers are displayed inside cells
+        zmin=0, zmax=confusion_matrix.values.max()  # Scale between 0 and the max value
     )
 
-    # Apply grayed-out cells
+    # Apply hover text for all cells
     fig.update_traces(
-        z=confusion_matrix_colored.values,
-        text=confusion_matrix.values,
+        text=hover_text,
         texttemplate="%{text}",
-        showscale=True  # Keep scale for selected cells only
+        hovertemplate="<b>Anzahl</b>: %{z}<br>"
+                      "<b>Wahr</b>: %{y}<br>"
+                      "<b>Bestimmt</b>: %{x}<extra></extra>",
+        showscale=True
     )
-    fig.layout.xaxis.fixedrange = True
 
+    # Add layout adjustments for a consistent matrix size
+    fig.update_layout(
+        margin=dict(l=0, r=0, t=0, b=0),
+        autosize=False,
+        width=220,
+        height=220,
+        xaxis=dict(
+            title="Bestimmt",
+            tickvals=full_columns,
+            ticktext=["0", "1", "2"],
+            zeroline=False, tickfont=dict(size=8), titlefont=dict(size=11),
+            fixedrange=True
+        ),
+        yaxis=dict(
+            title="Wahr",
+            tickvals=full_index,
+            ticktext=["0", "1", "2"],
+            zeroline=False, tickfont=dict(size=8), titlefont=dict(size=11),
+            fixedrange=True
+        ),
+        coloraxis_colorbar=dict(
+            len=0.7,  # Shorten color bar to fit matrix
+            thickness=10  # Set color bar width
+        )
+    )
+
+    # Return the updated figure and active filter state
     return fig, {'filters': active_filters}
