@@ -161,6 +161,7 @@ def get_dashboard_layout(page: Page = Page.MAIN_DASHBOARD):
                 dcc.Graph(id='shap-avg-plot', style={'margin': '20px'})
             ]),
 
+
             # SHAP geospatial map
             html.H3("SHAP Geospatial Shap Value Visualization", style={"text-align": "center"}),
             html.Div([
