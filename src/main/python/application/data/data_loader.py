@@ -59,23 +59,26 @@ FEATURES = [
 SHAP_CLASSES = ['Base-Value Klasse 0', 'Base-Value Klasse 1', 'Base-Value Klasse 2']
 
 
-def get_shap_column_names(data, shap_class=None, include_base=True):
+def get_shap_column_names(data, shap_class=None, include_base=True, include_geo=False):
     # 1. get_shap_column_names(shap_class=None, mode='full') -> returns SHAP column names (all classes, base value included)
     # 2. get_shap_column_names(shap_class=None, mode='trim') -> returns SHAP column names (for all classes, base value included)
     # 3. get_shap_column_names(shap_class=x, mode='full') -> returns all SHAP column names (for class x, base value excluded)
     # 4. get_shap_column_names(shap_class=x, mode='trim') -> returns SHAP column names (for class x, base value excluded)
-
+    cols = []
     if include_base:
         if shap_class in [0, 1, 2]:  # single class, base value included
-            return [f"Base-Value Klasse {shap_class}"] + [col for col in data.columns if
+            cols = [f"Base-Value Klasse {shap_class}"] + [col for col in data.columns if
                                                           f'SHAP_{shap_class}_' in col]
         else:  # all classes, base value included
-            return [col for col in data.columns if 'SHAP_' in col or 'Base-Value' in col]
+            cols = [col for col in data.columns if 'SHAP_' in col or 'Base-Value' in col]
     else:
         if shap_class in [0, 1, 2]:  # single class, base value excluded
-            return [col for col in data.columns if f'SHAP_{shap_class}_' in col]
+            cols =[col for col in data.columns if f'SHAP_{shap_class}_' in col]
         else:  # all classes, base value excluded
-            return [col for col in data.columns if 'SHAP_' in col]
+             cols = [col for col in data.columns if 'SHAP_' in col]
+    if include_geo:
+        cols += ['Longitude', 'Latitude']
+    return cols
 
 
 

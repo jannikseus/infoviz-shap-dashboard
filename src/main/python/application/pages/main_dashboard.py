@@ -1,5 +1,6 @@
-import pandas as pd
 import numpy as np
+import pandas as pd
+import plotly.graph_objects as go
 import plotly.express as px
 import logging.config
 import dash
@@ -7,7 +8,8 @@ from dash import html, dcc, Input, Output, State, callback
 import dash_bootstrap_components as dbc
 
 from src.main.python.application.data.data_loader import crash_data, UNFALLTYP_MAPPING, STRASSENART_MAPPING, \
-    STRASSENVERHAELTNISSE_MAPPING, LICHTVERHAELTNISSE_MAPPING, UNFALLART_MAPPING
+    STRASSENVERHAELTNISSE_MAPPING, LICHTVERHAELTNISSE_MAPPING, UNFALLART_MAPPING, FEATURES, SHAP_CLASSES, \
+    get_shap_column_names
 
 logger = logging.getLogger('main dashboard')
 dash.register_page(__name__, path='/dashboard')
@@ -115,7 +117,7 @@ rows = html.Div(
                         dbc.Offcanvas(
                             html.Div(
                                 children=[
-                                    html.H5("Unfalltypen"),
+                                    dbc.Checkbox(id='checkbox-crashtypes', label=html.B("Unfalltypen"), style={"font-size": "16px"}),
                                     dbc.Checklist(
                                         crash_data.crashtype_list,
                                         crash_data.crashtype_list,
@@ -123,7 +125,7 @@ rows = html.Div(
                                         inline=False,
                                         style={"marginBottom": "20px"}
                                     ),
-                                    html.H5("Unfallarten"),
+                                    dbc.Checkbox(id='checkbox-crashkind', label=html.B("Unfallarten"), style={"font-size": "16px"}),
                                     dbc.Checklist(
                                         crash_data.crashkind_list,
                                         crash_data.crashkind_list,
@@ -131,7 +133,7 @@ rows = html.Div(
                                         inline=False,
                                         style={"marginBottom": "20px"}
                                     ),
-                                    html.H5("Straßenverhältnisse"),
+                                    dbc.Checkbox(id='checkbox-streetconditions', label=html.B("Straßenverhältnisse"), style={"font-size": "16px"}),
                                     dbc.Checklist(
                                         crash_data.streetconditions_list,
                                         crash_data.streetconditions_list,
@@ -139,7 +141,7 @@ rows = html.Div(
                                         inline=False,
                                         style={"marginBottom": "20px"}
                                     ),
-                                    html.H5("Lichtverhältnisse"),
+                                    dbc.Checkbox(id='checkbox-lightconditions', label=html.B("Lichtverhältnisse"), style={"font-size": "16px"}),
                                     dbc.Checklist(
                                         crash_data.lightconditions_list,
                                         crash_data.lightconditions_list,
@@ -147,7 +149,7 @@ rows = html.Div(
                                         inline=False,
                                         style={"marginBottom": "20px"}
                                     ),
-                                    html.H5("Strassenarten"),
+                                    dbc.Checkbox(id='checkbox-streetkind', label=html.B("Strassenarten"), style={"font-size": "16px"}),
                                     dbc.Checklist(
                                         crash_data.streettype_list,
                                         crash_data.streettype_list,
@@ -225,6 +227,32 @@ rows = html.Div(
                     # style={'marginTop': '20px', 'paddingLeft': '10px', 'paddingRight': '20px'}
                 ),
                 width=12,  # Slider spans full width
+            )
+        ),
+
+        # Row for SHAP Waterfall plot
+        dbc.Row(
+            dbc.Col(
+                html.Div([
+                    dcc.RadioItems(id='shap-target-radio-items',
+                                   options=[{'label': f'Shap Klasse {i}', 'value': i} for i in
+                                            range(len(SHAP_CLASSES))],
+                                   style={'width': '50%', 'margin-bottom': '20px'}, value=0),
+                    dcc.Graph(
+                        id='shap-waterfall-plot',
+                        config={'displayModeBar': False},
+                        style={'height': '400px', 'marginTop': '50px'}
+                    ),
+                    dcc.Dropdown(
+                        id="shap-features-dropdown",
+                        options=[{'label': "Alle auswählen", 'value': "all"}] + [{'label': col, 'value': col} for col in
+                                                                                 FEATURES],
+                        multi=True,
+                        value=FEATURES,  # Default selected features
+                        placeholder="Features auswählen"
+                    ),
+                ]),
+                width=12  # Full-width for SHAP plot
             )
         ),
     ]
@@ -474,3 +502,109 @@ def update_confusion_matrix(date_range,
 
     # Return the updated figure and active filter state
     return fig, {'filters': active_filters}
+
+
+@callback(
+    Output('shap-waterfall-plot', 'figure'),
+    Input('mapbox', 'clickData'),
+    Input('shap-target-radio-items', 'value'),
+    Input('shap-features-dropdown', 'value'),
+
+    prevent_initial_call=True
+)
+def update_shap_waterfall(crash_clicked_data, target_class, selected_features):
+    """
+    Update the SHAP waterfall plot based on the clicked crash location and selected filters.
+    """
+    if crash_clicked_data is None:
+        return go.Figure()  # Empty figure by default
+
+    # Extract latitude and longitude from click data
+    lat, lon = crash_clicked_data['points'][0]['lat'], crash_clicked_data['points'][0]['lon']
+
+    # Robust selection of row by latitude and longitude
+    row = crash_data.df[np.isclose(crash_data.df['Latitude'], lat) & np.isclose(crash_data.df['Longitude'], lon)]
+
+    if row.empty:
+        raise ValueError(f"No matching row found for crash location: Latitude={lat}, Longitude={lon}")
+
+    row = row.iloc[0]  # Extract the single matching row as a Series
+
+    names_with_base = get_shap_column_names(data=crash_data.df, shap_class=target_class, include_base=True)
+    shap_columns = [f"SHAP_{target_class}_{col}" for col in selected_features if f"SHAP_{target_class}_{col}" in names_with_base]
+
+    # Base value and SHAP values
+    base_value = row[f"Base-Value Klasse {target_class}"]
+    target_shap_values = row[shap_columns].values  # Extract SHAP values as an array
+    cumulative_values = [base_value]
+
+    # Start creating the figure
+    fig = go.Figure()
+
+    # Add waterfall bars (rectangle and triangle shapes)
+    for i, (shap_value, feature) in enumerate(zip(target_shap_values, selected_features)):
+        base = cumulative_values[i]  # Cumulative base before current SHAP value
+        end = base + shap_value  # End of the bar
+        color = "green" if shap_value > 0 else "red"  # Color based on direction
+        height = abs(end - base) / 5  # Triangle height = 20% of the bar's height
+
+        bar_width = 0.48  # Width of rectangle
+
+        # Rectangle (base of the house)
+        fig.add_trace(go.Scatter(
+            x=[i - bar_width, i + bar_width, i + bar_width, i - bar_width, i - bar_width],
+            y=[min(base, end), min(base, end), max(base, end), max(base, end), min(base, end)],
+            fill="toself",
+            fillcolor=color,
+            line=dict(color=color),
+            mode="lines",
+            showlegend=False
+        ))
+
+        # Triangle (roof of the house)
+        fig.add_trace(go.Scatter(
+            x=[i - bar_width, i, i + bar_width],
+            y=[
+                max(base, end) if shap_value > 0 else min(base, end),
+                max(base, end) + height if shap_value > 0 else min(base, end) - height,
+                max(base, end) if shap_value > 0 else min(base, end)
+            ],
+            fill="toself",
+            fillcolor=color,
+            line=dict(color=color),
+            mode="lines",
+            showlegend=False
+        ))
+
+        cumulative_values.append(cumulative_values[-1] + shap_value)
+
+    # Add text labels showing cumulative values and increments
+    text_labels = [f"{cumulative_values[j]:.2f} ({cumulative_values[j] - cumulative_values[j - 1]:+.2f})"
+                   for j in range(1, len(cumulative_values))]
+
+    # Cumulative value points as text annotations
+    fig.add_trace(go.Scatter(
+        x=list(range(len(target_shap_values))),
+        y=cumulative_values[:-1],  # All cumulative values except the last
+        mode="markers+text",
+        text=text_labels,
+        textposition="top center",
+        textfont={'shadow': 'auto'},
+        marker=dict(size=1, color='rgba(0,0,0,0)'),  # Invisible markers
+        showlegend=False
+    ))
+
+    # Finalize figure layout
+    fig.update_layout(
+        title=f"SHAP Waterfall Plot: Crash at Lat={lat}, Lon={lon}",
+        xaxis=dict(
+            title="Features",
+            tickvals=list(range(len(selected_features))),
+            ticktext=selected_features
+        ),
+        yaxis=dict(title="SHAP-Value Contribution zur Prediction"),
+        margin=dict(t=30, l=20, r=20, b=20),
+        showlegend=False,
+    )
+
+    return fig
