@@ -8,7 +8,8 @@ from dash import html, dcc, Input, Output, State, callback
 import dash_bootstrap_components as dbc
 
 from src.main.python.application.data.data_loader import crash_data, UNFALLTYP_MAPPING, STRASSENART_MAPPING, \
-    STRASSENVERHAELTNISSE_MAPPING, LICHTVERHAELTNISSE_MAPPING, UNFALLART_MAPPING, FEATURES, SHAP_CLASSES,SHAP_FEATURES_COLOR_MAP, \
+    STRASSENVERHAELTNISSE_MAPPING, LICHTVERHAELTNISSE_MAPPING, UNFALLART_MAPPING, FEATURES, SHAP_CLASSES, \
+    SHAP_FEATURES_COLOR_MAP, \
     get_shap_column_names
 
 logger = logging.getLogger('main dashboard')
@@ -65,6 +66,22 @@ rows = html.Div(
                             step=1,
                             value=[0, 23],
                             marks={i: f'{str(i).zfill(2)}:00' for i in range(0, 24) if i % 2 == 0},
+                            tooltip={'always_visible': False, 'placement': 'bottom'}
+                        ),
+                        html.H6("Max SHAP Value Contribution", style={'marginBottom': '10px'}),
+                        dcc.RangeSlider(
+                            id='shap-range-slider',
+                            min=0,
+                            max=100,
+                            step=1,
+                            value=[0, 100],
+                            marks={
+                                0: "0%",
+                                25: "25%",
+                                50: "50%",
+                                75: "75%",
+                                100: "100%"
+                            },
                             tooltip={'always_visible': False, 'placement': 'bottom'}
                         ),
                     ],
@@ -280,44 +297,87 @@ layout = dbc.Container(rows, fluid=True)
         Input('uncertainty-score-slider', 'value'),
         Input('daytime-range-slider', 'value'),
         Input('confusion-matrix-filters', 'data'),
-        Input('shap-target-radio-items', 'value')
-
+        Input('shap-target-radio-items', 'value'),
+        Input('shap-range-slider', 'value'),
     ]
 )
 def plot_crash_location(date_range, crashtype_list, crashkind_list, light_conditions_list, street_conditions_list,
-                        streettype_list, uncertainty_range, daytime_range, confusion_matrix_store, shap_target_class):
-    filtered_df = apply_filter_on_df(confusion_matrix_store, crashkind_list, crashtype_list, date_range, daytime_range,
-                                     light_conditions_list, street_conditions_list, streettype_list, uncertainty_range)
+                        streettype_list, uncertainty_range, daytime_range, confusion_matrix_store, shap_target_class,
+                        shap_percentage_range):
+    # Step 1: Apply filters
+    filtered_df = apply_filter_on_df(
+        confusion_matrix_store, crashkind_list, crashtype_list, date_range,
+        daytime_range, light_conditions_list, street_conditions_list,
+        streettype_list, uncertainty_range
+    )
 
-    # Determine SHAP columns for the selected target class
+    # Step 2: Calculate SHAP-specific data for the selected class
     shap_columns = [col for col in crash_data.df.columns if col.startswith(f"SHAP_{shap_target_class}_")]
+    if filtered_df.empty or not shap_columns:
+        # Handle empty filtered_df or missing SHAP columns
+        fig = go.Figure()
+        fig.add_annotation(
+            text="No crashes found for the selected range.",
+            xref="paper", yref="paper",
+            x=0.5, y=0.5, showarrow=False,
+            font=dict(size=16, color="red")
+        )
+        fig.update_layout(
+            mapbox_style="carto-positron",
+            mapbox=dict(center={'lat': crash_data.center_lat, 'lon': crash_data.center_long}, zoom=10),
+            margin={"r": 0, "l": 0, "b": 0, "t": 30}
+        )
+        return fig
 
-    # Identify the feature with the highest SHAP value per point
     filtered_df['Most_Impactful_Feature'] = filtered_df[shap_columns].abs().idxmax(axis=1)
     filtered_df['Most_Impactful_Feature'] = filtered_df['Most_Impactful_Feature'].str.replace(
         f"SHAP_{shap_target_class}_", ""
     )
 
-    # Extract corresponding SHAP value for the most impactful feature
+    # Step 3: Extract corresponding SHAP value and percentage
     most_impactful_shap_columns = filtered_df['Most_Impactful_Feature'].apply(
-        lambda x: f"SHAP_{shap_target_class}_{x}"
+        lambda feature: f"SHAP_{shap_target_class}_{feature}"
     )
     filtered_df['Max_SHAP_Value'] = [
         filtered_df.at[idx, col] for idx, col in zip(filtered_df.index, most_impactful_shap_columns)
     ]
+    filtered_df['SHAP_Abs_Sum'] = filtered_df[shap_columns].abs().sum(axis=1)
+    filtered_df['Max_SHAP_Percentage'] = (
+        filtered_df['Max_SHAP_Value'].abs() / filtered_df['SHAP_Abs_Sum']
+    ) * 100
 
-    # Ensure SHAP values for marker size are positive
+    # Step 4: Filter data by SHAP percentage range from the slider
+    filtered_df = filtered_df[
+        (filtered_df['Max_SHAP_Percentage'] >= shap_percentage_range[0]) &
+        (filtered_df['Max_SHAP_Percentage'] <= shap_percentage_range[1])
+    ]
+    if filtered_df.empty:
+        # Handle case when filtering leaves no data
+        fig = go.Figure()
+        fig.add_annotation(
+            text="No crashes found for the selected range.",
+            xref="paper", yref="paper",
+            x=0.5, y=0.5, showarrow=False,
+            font=dict(size=16, color="red")
+        )
+        fig.update_layout(
+            mapbox_style="carto-positron",
+            mapbox=dict(center={'lat': crash_data.center_lat, 'lon': crash_data.center_long}, zoom=10),
+            margin={"r": 0, "l": 0, "b": 0, "t": 30}
+        )
+        return fig
+
+    # Step 5: Ensure SHAP values for marker size are positive
     filtered_df['Marker_Size'] = filtered_df['Max_SHAP_Value'].abs()
 
     # Optional: Normalize sizes for better visualization
     max_marker_size = 20  # Maximum size of the marker
     min_marker_size = 5  # Minimum size of the marker
-    filtered_df['Marker_Size'] = (
-                                         (filtered_df['Marker_Size'] - filtered_df['Marker_Size'].min())
-                                         / (filtered_df['Marker_Size'].max() - filtered_df['Marker_Size'].min())
-                                 ) * (max_marker_size - min_marker_size) + min_marker_size
+    filtered_df['Marker_Size'] = (((filtered_df['Marker_Size'] - filtered_df['Marker_Size'].min())
+                                   / (filtered_df['Marker_Size'].max() - filtered_df['Marker_Size'].min()))
+                                  * (max_marker_size - min_marker_size) + min_marker_size)
 
-    # Build the map figure
+    # Step 6: Build the map figure
     fig = px.scatter_mapbox(
         filtered_df,
         lat='Latitude', lon='Longitude',
@@ -328,7 +388,6 @@ def plot_crash_location(date_range, crashtype_list, crashkind_list, light_condit
         mapbox_style="carto-positron",
         hover_data={
             'Datum': True,
-            # 'Most_Impactful_Feature': True,
             'Max_SHAP_Value': True,
             'Unfalltyp_Label': True,
             'Unfallart_Label': True,
@@ -338,18 +397,17 @@ def plot_crash_location(date_range, crashtype_list, crashkind_list, light_condit
             'Latitude': False,
             'Longitude': False
         },
-        # color='Most_Impactful_Feature',  # Color based on most influential feature
-        size='Marker_Size',  # Optional: Adjust size by SHAP value magnitude
         color='Most_Impactful_Feature',
+        size='Marker_Size',
         color_discrete_map=SHAP_FEATURES_COLOR_MAP,
         category_orders={"Most_Impactful_Feature": FEATURES},  # Fixed order
-
     )
 
     fig.update_layout(margin={"r": 0, "l": 0, "b": 20})
     fig['layout']['uirevision'] = 'unchanged'
 
     return fig
+
 
 
 def apply_filter_on_df(confusion_matrix_store, crashkind_list, crashtype_list, date_range, daytime_range,
@@ -653,3 +711,66 @@ def update_shap_waterfall(crash_clicked_data, target_class, selected_features):
     )
 
     return fig
+
+@callback(
+    [
+        Output('shap-range-slider', 'min'),
+        Output('shap-range-slider', 'max'),
+        Output('shap-range-slider', 'value'),
+        Output('shap-range-slider', 'marks')
+    ],
+    [
+        Input('shap-target-radio-items', 'value'),
+        Input('month-range-slider', 'value'),
+        Input('crashtype-check-list', 'value'),
+        Input('crashkind-check-list', 'value'),
+        Input('lightconditions-check-list', 'value'),
+        Input('streetconditions-check-list', 'value'),
+        Input('streettype-check-list', 'value'),
+        Input('uncertainty-score-slider', 'value'),
+        Input('daytime-range-slider', 'value'),
+        Input('confusion-matrix-filters', 'data'),
+    ]
+)
+def update_shap_slider(shap_target_class, date_range, crashtype_list, crashkind_list, light_conditions_list,
+                       street_conditions_list, streettype_list, uncertainty_range, daytime_range, confusion_matrix_store):
+    # Filter the dataset based on the current filters
+    filtered_df = apply_filter_on_df(
+        confusion_matrix_store, crashkind_list, crashtype_list, date_range,
+        daytime_range, light_conditions_list, street_conditions_list,
+        streettype_list, uncertainty_range
+    )
+
+    # Calculate SHAP-specific data for the selected class
+    shap_columns = [col for col in crash_data.df.columns if col.startswith(f"SHAP_{shap_target_class}_")]
+    filtered_df['Most_Impactful_Feature'] = filtered_df[shap_columns].abs().idxmax(axis=1)
+    filtered_df['Most_Impactful_Feature'] = filtered_df['Most_Impactful_Feature'].str.replace(f"SHAP_{shap_target_class}_", "")
+    most_impactful_shap_columns = filtered_df['Most_Impactful_Feature'].apply(lambda x: f"SHAP_{shap_target_class}_{x}")
+    filtered_df['Max_SHAP_Value'] = [
+        filtered_df.at[idx, col] for idx, col in zip(filtered_df.index, most_impactful_shap_columns)
+    ]
+    filtered_df['SHAP_Abs_Sum'] = filtered_df[shap_columns].abs().sum(axis=1)
+    filtered_df['Max_SHAP_Percentage'] = (
+        filtered_df['Max_SHAP_Value'].abs() / filtered_df['SHAP_Abs_Sum']
+    ) * 100
+
+    # Determine min and max SHAP percentages
+    if filtered_df.empty:
+        return 0, 100, [0, 100], {}  # Return default values for an empty dataset
+
+    min_percentage = filtered_df['Max_SHAP_Percentage'].min()
+    max_percentage = filtered_df['Max_SHAP_Percentage'].max()
+
+    # Create marks for the slider
+    marks = {
+        int(min_percentage): f"{int(min_percentage)}%",
+        int(max_percentage): f"{int(max_percentage)}%"
+    }
+    for mid_point in range(int(min_percentage) + 10, int(max_percentage), 10):
+        if abs(mid_point - max_percentage) >= 5:
+            marks[mid_point] = f"{mid_point}%"
+
+    if min_percentage > max_percentage:
+        min_percentage, max_percentage = max_percentage, min_percentage
+    # Default the slider to the full range
+    return min_percentage, max_percentage, [min_percentage, max_percentage], marks
