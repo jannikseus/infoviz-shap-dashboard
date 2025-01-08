@@ -8,7 +8,7 @@ from dash import html, dcc, Input, Output, State, callback
 import dash_bootstrap_components as dbc
 
 from src.main.python.application.data.data_loader import crash_data, UNFALLTYP_MAPPING, STRASSENART_MAPPING, \
-    STRASSENVERHAELTNISSE_MAPPING, LICHTVERHAELTNISSE_MAPPING, UNFALLART_MAPPING, FEATURES, SHAP_CLASSES, \
+    STRASSENVERHAELTNISSE_MAPPING, LICHTVERHAELTNISSE_MAPPING, UNFALLART_MAPPING, FEATURES, SHAP_CLASSES,SHAP_FEATURES_COLOR_MAP, \
     get_shap_column_names
 
 logger = logging.getLogger('main dashboard')
@@ -18,8 +18,6 @@ dash.register_page(__name__, path='/dashboard')
 
 
 df = crash_data.df
-
-color_discrete_map = dict(zip(crash_data.crashtype_list, px.colors.qualitative.Plotly[:len(crash_data.crashtype_list)]))
 
 unique_months = sorted(df['Datum'].dt.to_period('M').unique())
 unique_dates = [pd.Timestamp(str(month) + "-01") for month in unique_months]
@@ -281,24 +279,57 @@ layout = dbc.Container(rows, fluid=True)
         Input('streettype-check-list', 'value'),
         Input('uncertainty-score-slider', 'value'),
         Input('daytime-range-slider', 'value'),
-        Input('confusion-matrix-filters', 'data')
+        Input('confusion-matrix-filters', 'data'),
+        Input('shap-target-radio-items', 'value')
+
     ]
 )
 def plot_crash_location(date_range, crashtype_list, crashkind_list, light_conditions_list, street_conditions_list,
-                        streettype_list, uncertainty_range, daytime_range, confusion_matrix_store):
+                        streettype_list, uncertainty_range, daytime_range, confusion_matrix_store, shap_target_class):
     filtered_df = apply_filter_on_df(confusion_matrix_store, crashkind_list, crashtype_list, date_range, daytime_range,
                                      light_conditions_list, street_conditions_list, streettype_list, uncertainty_range)
+
+    # Determine SHAP columns for the selected target class
+    shap_columns = [col for col in crash_data.df.columns if col.startswith(f"SHAP_{shap_target_class}_")]
+
+    # Identify the feature with the highest SHAP value per point
+    filtered_df['Most_Impactful_Feature'] = filtered_df[shap_columns].abs().idxmax(axis=1)
+    filtered_df['Most_Impactful_Feature'] = filtered_df['Most_Impactful_Feature'].str.replace(
+        f"SHAP_{shap_target_class}_", ""
+    )
+
+    # Extract corresponding SHAP value for the most impactful feature
+    most_impactful_shap_columns = filtered_df['Most_Impactful_Feature'].apply(
+        lambda x: f"SHAP_{shap_target_class}_{x}"
+    )
+    filtered_df['Max_SHAP_Value'] = [
+        filtered_df.at[idx, col] for idx, col in zip(filtered_df.index, most_impactful_shap_columns)
+    ]
+
+    # Ensure SHAP values for marker size are positive
+    filtered_df['Marker_Size'] = filtered_df['Max_SHAP_Value'].abs()
+
+    # Optional: Normalize sizes for better visualization
+    max_marker_size = 20  # Maximum size of the marker
+    min_marker_size = 5  # Minimum size of the marker
+    filtered_df['Marker_Size'] = (
+                                         (filtered_df['Marker_Size'] - filtered_df['Marker_Size'].min())
+                                         / (filtered_df['Marker_Size'].max() - filtered_df['Marker_Size'].min())
+                                 ) * (max_marker_size - min_marker_size) + min_marker_size
 
     # Build the map figure
     fig = px.scatter_mapbox(
         filtered_df,
         lat='Latitude', lon='Longitude',
         zoom=11, height=600,
-        title=None, opacity=.5,
+        title=None,
+        opacity=.7,
         center={'lat': crash_data.center_lat, 'lon': crash_data.center_long},
         mapbox_style="carto-positron",
         hover_data={
             'Datum': True,
+            # 'Most_Impactful_Feature': True,
+            'Max_SHAP_Value': True,
             'Unfalltyp_Label': True,
             'Unfallart_Label': True,
             'Lichtverhältnisse_Label': True,
@@ -307,7 +338,12 @@ def plot_crash_location(date_range, crashtype_list, crashkind_list, light_condit
             'Latitude': False,
             'Longitude': False
         },
-        color_discrete_map=color_discrete_map
+        # color='Most_Impactful_Feature',  # Color based on most influential feature
+        size='Marker_Size',  # Optional: Adjust size by SHAP value magnitude
+        color='Most_Impactful_Feature',
+        color_discrete_map=SHAP_FEATURES_COLOR_MAP,
+        category_orders={"Most_Impactful_Feature": FEATURES},  # Fixed order
+
     )
 
     fig.update_layout(margin={"r": 0, "l": 0, "b": 20})

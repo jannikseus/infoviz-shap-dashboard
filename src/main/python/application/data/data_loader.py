@@ -11,7 +11,7 @@ UNFALLTYP_MAPPING = {
     7: "Sonstiger Unfall"
 }
 
-UNFALLART_MAPPING ={
+UNFALLART_MAPPING = {
     1: "Zusammenstoß mit anfahrendem/anhaltendem/ruhendem Fahrzeug",
     2: "Zusammenstoß mit vorausfahrendem/wartendem Fahrzeug",
     3: "Zusammenstoß mit seitlich in gleicher Richtung fahrendem Fahrzeug",
@@ -41,7 +41,6 @@ STRASSENVERHAELTNISSE_MAPPING = {
     2: "winterglatt",
 }
 
-
 COLOR_MAPPING = {
     "Fahrunfall": "#1f77b4",  # Blue
     "Abbiegeunfall": "#ff7f0e",  # Orange
@@ -56,6 +55,26 @@ FEATURES = [
     "TagKategorie", "Monat", "Stunde", "Unfallart", "Unfalltyp",
     "Lichtverhältnisse", "Straßenverhältnisse", "Straßenart"
 ]
+
+SHAP_FEATURES_COLOR_MAP = {
+    "IstRad": "#1f77b4",  # Dark Blue
+    "IstPKW": "#3368a8",  # Slightly lighter blue
+    "IstFuss": "#4d8ac4",  # Medium Blue
+    "IstKrad": "#6ea9db",  # Lighter Blue
+    "IstSonstig": "#93c1e4",  # Slightly lighter, but still distinct Blue
+
+    "TagKategorie": "#ff7f0e",  # Deep Orange
+    "Monat": "#ff9b4b",  # Medium Orange
+    "Stunde": "#ffb87f",  # Soft Orange
+
+    "Unfallart": "#2ca02c",  # Deep Green
+    "Unfalltyp": "#73d373",  # Light Green
+
+    "Lichtverhältnisse": "#d62728",  # Intense Red
+    "Straßenverhältnisse": "#e96161",  # Medium Red
+    "Straßenart": "#f2a6a6"  # Pale Red
+}
+
 SHAP_CLASSES = ['Base-Value Klasse 0', 'Base-Value Klasse 1', 'Base-Value Klasse 2']
 
 
@@ -73,14 +92,12 @@ def get_shap_column_names(data, shap_class=None, include_base=True, include_geo=
             cols = [col for col in data.columns if 'SHAP_' in col or 'Base-Value' in col]
     else:
         if shap_class in [0, 1, 2]:  # single class, base value excluded
-            cols =[col for col in data.columns if f'SHAP_{shap_class}_' in col]
+            cols = [col for col in data.columns if f'SHAP_{shap_class}_' in col]
         else:  # all classes, base value excluded
-             cols = [col for col in data.columns if 'SHAP_' in col]
+            cols = [col for col in data.columns if 'SHAP_' in col]
     if include_geo:
         cols += ['Longitude', 'Latitude']
     return cols
-
-
 
 
 class CrashData:
@@ -111,5 +128,6 @@ class CrashData:
         self.shap_columns = get_shap_column_names(self.df, shap_class=None, include_base=True)
         self.shap_columns_no_base = get_shap_column_names(self.df, shap_class=None, include_base=True)
         self.shap_data = self.df.copy()[self.shap_columns]
+
 
 crash_data = CrashData()
