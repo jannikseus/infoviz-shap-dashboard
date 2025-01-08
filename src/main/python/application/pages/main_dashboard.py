@@ -43,9 +43,9 @@ initial_filters = [
 """
 
 rows = html.Div(
-    [
+    children=[
         dbc.Row(
-            [dbc.Col(
+            children=[dbc.Col(
                 html.Div(
                     children=[
                         html.H6("Unsicherheits-Score", style={'marginBottom': '10px'}),
@@ -82,7 +82,9 @@ rows = html.Div(
                                              'marginTop': '0px'}),
                             dcc.Store(id='confusion-matrix-filters', data={'filters': initial_filters}),
                         ],
-                    ), width='auto')]),
+                    ), width='auto')],
+            style={'marginBottom': '-40px'}
+        ),
 
         # Row for the map and crash types filter
         dbc.Row(
@@ -117,7 +119,8 @@ rows = html.Div(
                         dbc.Offcanvas(
                             html.Div(
                                 children=[
-                                    dbc.Checkbox(id='checkbox-crashtypes', label=html.B("Unfalltypen"), style={"font-size": "16px"}),
+                                    dbc.Checkbox(id='checkbox-crashtypes', label=html.B("Unfalltypen"),
+                                                 style={"font-size": "16px"}),
                                     dbc.Checklist(
                                         crash_data.crashtype_list,
                                         crash_data.crashtype_list,
@@ -125,7 +128,8 @@ rows = html.Div(
                                         inline=False,
                                         style={"marginBottom": "20px"}
                                     ),
-                                    dbc.Checkbox(id='checkbox-crashkind', label=html.B("Unfallarten"), style={"font-size": "16px"}),
+                                    dbc.Checkbox(id='checkbox-crashkind', label=html.B("Unfallarten"),
+                                                 style={"font-size": "16px"}),
                                     dbc.Checklist(
                                         crash_data.crashkind_list,
                                         crash_data.crashkind_list,
@@ -133,7 +137,8 @@ rows = html.Div(
                                         inline=False,
                                         style={"marginBottom": "20px"}
                                     ),
-                                    dbc.Checkbox(id='checkbox-streetconditions', label=html.B("Straßenverhältnisse"), style={"font-size": "16px"}),
+                                    dbc.Checkbox(id='checkbox-streetconditions', label=html.B("Straßenverhältnisse"),
+                                                 style={"font-size": "16px"}),
                                     dbc.Checklist(
                                         crash_data.streetconditions_list,
                                         crash_data.streetconditions_list,
@@ -141,7 +146,8 @@ rows = html.Div(
                                         inline=False,
                                         style={"marginBottom": "20px"}
                                     ),
-                                    dbc.Checkbox(id='checkbox-lightconditions', label=html.B("Lichtverhältnisse"), style={"font-size": "16px"}),
+                                    dbc.Checkbox(id='checkbox-lightconditions', label=html.B("Lichtverhältnisse"),
+                                                 style={"font-size": "16px"}),
                                     dbc.Checklist(
                                         crash_data.lightconditions_list,
                                         crash_data.lightconditions_list,
@@ -149,7 +155,8 @@ rows = html.Div(
                                         inline=False,
                                         style={"marginBottom": "20px"}
                                     ),
-                                    dbc.Checkbox(id='checkbox-streetkind', label=html.B("Strassenarten"), style={"font-size": "16px"}),
+                                    dbc.Checkbox(id='checkbox-streetkind', label=html.B("Strassenarten"),
+                                                 style={"font-size": "16px"}),
                                     dbc.Checklist(
                                         crash_data.streettype_list,
                                         crash_data.streettype_list,
@@ -234,15 +241,15 @@ rows = html.Div(
         dbc.Row(
             dbc.Col(
                 html.Div([
-                    dcc.RadioItems(id='shap-target-radio-items',
-                                   options=[{'label': f'Shap Klasse {i}', 'value': i} for i in
-                                            range(len(SHAP_CLASSES))],
-                                   style={'width': '50%', 'margin-bottom': '20px'}, value=0),
                     dcc.Graph(
                         id='shap-waterfall-plot',
                         config={'displayModeBar': False},
                         style={'height': '400px', 'marginTop': '50px'}
                     ),
+                    dcc.RadioItems(id='shap-target-radio-items',
+                                   options=[{'label': f'Shap Unfalklasse {i}', 'value': i} for i in
+                                            range(len(SHAP_CLASSES))],
+                                   style={'width': '50%', 'marginTop': '20px'}, value=0),
                     dcc.Dropdown(
                         id="shap-features-dropdown",
                         options=[{'label': "Alle auswählen", 'value': "all"}] + [{'label': col, 'value': col} for col in
@@ -255,7 +262,8 @@ rows = html.Div(
                 width=12  # Full-width for SHAP plot
             )
         ),
-    ]
+    ],
+    style={'marginBottom': '0px'}
 )
 layout = dbc.Container(rows, fluid=True)
 
@@ -531,7 +539,8 @@ def update_shap_waterfall(crash_clicked_data, target_class, selected_features):
     row = row.iloc[0]  # Extract the single matching row as a Series
 
     names_with_base = get_shap_column_names(data=crash_data.df, shap_class=target_class, include_base=True)
-    shap_columns = [f"SHAP_{target_class}_{col}" for col in selected_features if f"SHAP_{target_class}_{col}" in names_with_base]
+    shap_columns = [f"SHAP_{target_class}_{col}" for col in selected_features if
+                    f"SHAP_{target_class}_{col}" in names_with_base]
 
     # Base value and SHAP values
     base_value = row[f"Base-Value Klasse {target_class}"]
