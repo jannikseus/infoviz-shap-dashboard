@@ -97,7 +97,16 @@ rows = html.Div(
                                              'marginTop': '0px'}),
                             dcc.Store(id='confusion-matrix-filters', data={'filters': initial_filters}),
                         ],
-                    ), width='auto')],
+                    ), width='auto'),
+                dbc.Col(
+                    html.Div(
+                        children=[
+                            dcc.RadioItems(id='shap-target-radio-items',
+                                           options=[{'label': 'Unfallklasse 0 (getötet)', 'value': 0},{'label': 'Unfallklasse 1 (schwerverletzt)', 'value': 1},{'label': 'Unfallklasse 2 (leichtverletzt)', 'value': 2}],
+                                           style={'width': '50%', 'marginTop': '20px'}, value=0),
+                        ]
+                    )
+                )],
             style={'marginBottom': '-40px'}
         ),
 
@@ -135,7 +144,7 @@ rows = html.Div(
                             html.Div(
                                 children=[
                                     dbc.Checkbox(id='checkbox-crashtypes', label=html.B("Unfalltypen"),
-                                                 style={"font-size": "16px"}),
+                                                 style={"font-size": "16px"}, value=True),
                                     dbc.Checklist(
                                         crash_data.crashtype_list,
                                         crash_data.crashtype_list,
@@ -144,7 +153,7 @@ rows = html.Div(
                                         style={"marginBottom": "20px"}
                                     ),
                                     dbc.Checkbox(id='checkbox-crashkind', label=html.B("Unfallarten"),
-                                                 style={"font-size": "16px"}),
+                                                 style={"font-size": "16px"}, value=True),
                                     dbc.Checklist(
                                         crash_data.crashkind_list,
                                         crash_data.crashkind_list,
@@ -153,7 +162,7 @@ rows = html.Div(
                                         style={"marginBottom": "20px"}
                                     ),
                                     dbc.Checkbox(id='checkbox-streetconditions', label=html.B("Straßenverhältnisse"),
-                                                 style={"font-size": "16px"}),
+                                                 style={"font-size": "16px"}, value=True),
                                     dbc.Checklist(
                                         crash_data.streetconditions_list,
                                         crash_data.streetconditions_list,
@@ -162,7 +171,7 @@ rows = html.Div(
                                         style={"marginBottom": "20px"}
                                     ),
                                     dbc.Checkbox(id='checkbox-lightconditions', label=html.B("Lichtverhältnisse"),
-                                                 style={"font-size": "16px"}),
+                                                 style={"font-size": "16px"}, value=True),
                                     dbc.Checklist(
                                         crash_data.lightconditions_list,
                                         crash_data.lightconditions_list,
@@ -171,7 +180,7 @@ rows = html.Div(
                                         style={"marginBottom": "20px"}
                                     ),
                                     dbc.Checkbox(id='checkbox-streetkind', label=html.B("Strassenarten"),
-                                                 style={"font-size": "16px"}),
+                                                 style={"font-size": "16px"}, value=True),
                                     dbc.Checklist(
                                         crash_data.streettype_list,
                                         crash_data.streettype_list,
@@ -261,10 +270,6 @@ rows = html.Div(
                         config={'displayModeBar': False},
                         style={'height': '400px', 'marginTop': '50px'}
                     ),
-                    dcc.RadioItems(id='shap-target-radio-items',
-                                   options=[{'label': f'Shap Unfalklasse {i}', 'value': i} for i in
-                                            range(len(SHAP_CLASSES))],
-                                   style={'width': '50%', 'marginTop': '20px'}, value=0),
                     dcc.Dropdown(
                         id="shap-features-dropdown",
                         options=[{'label': "Alle auswählen", 'value': "all"}] + [{'label': col, 'value': col} for col in
@@ -317,7 +322,7 @@ def plot_crash_location(date_range, crashtype_list, crashkind_list, light_condit
         # Handle empty filtered_df or missing SHAP columns
         fig = go.Figure()
         fig.add_annotation(
-            text="No crashes found for the selected range.",
+            text="No crashes found for the selected filters.",
             xref="paper", yref="paper",
             x=0.5, y=0.5, showarrow=False,
             font=dict(size=16, color="red")
@@ -343,14 +348,14 @@ def plot_crash_location(date_range, crashtype_list, crashkind_list, light_condit
     ]
     filtered_df['SHAP_Abs_Sum'] = filtered_df[shap_columns].abs().sum(axis=1)
     filtered_df['Max_SHAP_Percentage'] = (
-        filtered_df['Max_SHAP_Value'].abs() / filtered_df['SHAP_Abs_Sum']
-    ) * 100
+                                                 filtered_df['Max_SHAP_Value'].abs() / filtered_df['SHAP_Abs_Sum']
+                                         ) * 100
 
     # Step 4: Filter data by SHAP percentage range from the slider
     filtered_df = filtered_df[
         (filtered_df['Max_SHAP_Percentage'] >= shap_percentage_range[0]) &
         (filtered_df['Max_SHAP_Percentage'] <= shap_percentage_range[1])
-    ]
+        ]
     if filtered_df.empty:
         # Handle case when filtering leaves no data
         fig = go.Figure()
@@ -409,7 +414,6 @@ def plot_crash_location(date_range, crashtype_list, crashkind_list, light_condit
     return fig
 
 
-
 def apply_filter_on_df(confusion_matrix_store, crashkind_list, crashtype_list, date_range, daytime_range,
                        light_conditions_list, street_conditions_list, streettype_list, uncertainty_range):
     start_date, end_date = unique_dates[date_range[0]], unique_dates[date_range[1]]
@@ -436,7 +440,7 @@ def apply_filter_on_df(confusion_matrix_store, crashkind_list, crashtype_list, d
         & (df['Stunde'] <= daytime_range[1])
         & confusion_filter
         ]
-    return filtered_df
+    return filtered_df.copy()
 
 
 # Callback for toggling the offcanvas
@@ -712,6 +716,7 @@ def update_shap_waterfall(crash_clicked_data, target_class, selected_features):
 
     return fig
 
+
 @callback(
     [
         Output('shap-range-slider', 'min'),
@@ -733,7 +738,8 @@ def update_shap_waterfall(crash_clicked_data, target_class, selected_features):
     ]
 )
 def update_shap_slider(shap_target_class, date_range, crashtype_list, crashkind_list, light_conditions_list,
-                       street_conditions_list, streettype_list, uncertainty_range, daytime_range, confusion_matrix_store):
+                       street_conditions_list, streettype_list, uncertainty_range, daytime_range,
+                       confusion_matrix_store):
     # Filter the dataset based on the current filters
     filtered_df = apply_filter_on_df(
         confusion_matrix_store, crashkind_list, crashtype_list, date_range,
@@ -744,15 +750,16 @@ def update_shap_slider(shap_target_class, date_range, crashtype_list, crashkind_
     # Calculate SHAP-specific data for the selected class
     shap_columns = [col for col in crash_data.df.columns if col.startswith(f"SHAP_{shap_target_class}_")]
     filtered_df['Most_Impactful_Feature'] = filtered_df[shap_columns].abs().idxmax(axis=1)
-    filtered_df['Most_Impactful_Feature'] = filtered_df['Most_Impactful_Feature'].str.replace(f"SHAP_{shap_target_class}_", "")
+    filtered_df['Most_Impactful_Feature'] = filtered_df['Most_Impactful_Feature'].str.replace(
+        f"SHAP_{shap_target_class}_", "")
     most_impactful_shap_columns = filtered_df['Most_Impactful_Feature'].apply(lambda x: f"SHAP_{shap_target_class}_{x}")
     filtered_df['Max_SHAP_Value'] = [
         filtered_df.at[idx, col] for idx, col in zip(filtered_df.index, most_impactful_shap_columns)
     ]
     filtered_df['SHAP_Abs_Sum'] = filtered_df[shap_columns].abs().sum(axis=1)
     filtered_df['Max_SHAP_Percentage'] = (
-        filtered_df['Max_SHAP_Value'].abs() / filtered_df['SHAP_Abs_Sum']
-    ) * 100
+                                                 filtered_df['Max_SHAP_Value'].abs() / filtered_df['SHAP_Abs_Sum']
+                                         ) * 100
 
     # Determine min and max SHAP percentages
     if filtered_df.empty:
@@ -774,3 +781,72 @@ def update_shap_slider(shap_target_class, date_range, crashtype_list, crashkind_
         min_percentage, max_percentage = max_percentage, min_percentage
     # Default the slider to the full range
     return min_percentage, max_percentage, [min_percentage, max_percentage], marks
+
+@callback(
+    Output('crashtype-check-list', 'value'),  # Update selected values in checklist
+    Input('checkbox-crashtypes', 'value'),  # Listen to checkbox state
+    State('crashtype-check-list', 'options')  # Access all checklist options
+)
+def toggle_crashtypes_checkbox(checked, options):
+    if checked:
+        # When the checkbox is checked, enable all items
+        return options
+    else:
+        # When the checkbox is unchecked, deselect all items
+        return []
+
+# Toggle callback for Unfallarten
+@callback(
+    Output('crashkind-check-list', 'value'),  # Update selected values in checklist
+    Input('checkbox-crashkind', 'value'),  # Listen to checkbox state
+    State('crashkind-check-list', 'options')  # Access all checklist options
+)
+def toggle_crashkind_checkbox(checked, options):
+    if checked:
+        # When the checkbox is checked, enable all items
+        return options
+    else:
+        # When the checkbox is unchecked, deselect all items
+        return []
+
+# Toggle callback for Straßenverhältnisse
+@callback(
+    Output('streetconditions-check-list', 'value'),  # Update selected values in checklist
+    Input('checkbox-streetconditions', 'value'),  # Listen to checkbox state
+    State('streetconditions-check-list', 'options')  # Access all checklist options
+)
+def toggle_streetconditions_checkbox(checked, options):
+    if checked:
+        # When the checkbox is checked, enable all items
+        return options
+    else:
+        # When the checkbox is unchecked, deselect all items
+        return []
+
+# Toggle callback for Lichtverhältnisse
+@callback(
+    Output('lightconditions-check-list', 'value'),  # Update selected values in checklist
+    Input('checkbox-lightconditions', 'value'),  # Listen to checkbox state
+    State('lightconditions-check-list', 'options')  # Access all checklist options
+)
+def toggle_lightconditions_checkbox(checked, options):
+    if checked:
+        # When the checkbox is checked, enable all items
+        return options
+    else:
+        # When the checkbox is unchecked, deselect all items
+        return []
+
+# Toggle callback for Straßenarten
+@callback(
+    Output('streettype-check-list', 'value'),  # Update selected values in checklist
+    Input('checkbox-streetkind', 'value'),  # Listen to checkbox state
+    State('streettype-check-list', 'options')  # Access all checklist options
+)
+def toggle_streetkind_checkbox(checked, options):
+    if checked:
+        # When the checkbox is checked, enable all items
+        return options
+    else:
+        # When the checkbox is unchecked, deselect all items
+        return []
