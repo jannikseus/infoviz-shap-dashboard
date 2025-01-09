@@ -92,6 +92,7 @@ rows = html.Div(
                 dbc.Col(
                     html.Div(
                         children=[
+                            html.H6("Confusion Matrix"),
                             dcc.Graph(id='interactive-confusion-matrix', config={'displayModeBar': False},
                                       style={'margin': '0 auto', 'padding': '0', 'width': '250px', 'height': '250px',
                                              'marginTop': '0px'}),
@@ -101,8 +102,11 @@ rows = html.Div(
                 dbc.Col(
                     html.Div(
                         children=[
+                            html.H6("SHAP Ziel-Unfallklasse"),
                             dcc.RadioItems(id='shap-target-radio-items',
-                                           options=[{'label': 'Unfallklasse 0 (getötet)', 'value': 0},{'label': 'Unfallklasse 1 (schwerverletzt)', 'value': 1},{'label': 'Unfallklasse 2 (leichtverletzt)', 'value': 2}],
+                                           options=[{'label': 'Unfallklasse 0 (getötet)', 'value': 0},
+                                                    {'label': 'Unfallklasse 1 (schwerverletzt)', 'value': 1},
+                                                    {'label': 'Unfallklasse 2 (leichtverletzt)', 'value': 2}],
                                            style={'width': '50%', 'marginTop': '20px'}, value=0),
                         ]
                     )
@@ -278,6 +282,11 @@ rows = html.Div(
                         value=FEATURES,  # Default selected features
                         placeholder="Features auswählen"
                     ),
+                    dcc.Graph(
+                        id='average-shap-waterfall-plot',
+                        config={'displayModeBar': False},
+                        style={'height': '400px', 'marginTop': '50px'}
+                    ),
                 ]),
                 width=12  # Full-width for SHAP plot
             )
@@ -347,9 +356,7 @@ def plot_crash_location(date_range, crashtype_list, crashkind_list, light_condit
         filtered_df.at[idx, col] for idx, col in zip(filtered_df.index, most_impactful_shap_columns)
     ]
     filtered_df['SHAP_Abs_Sum'] = filtered_df[shap_columns].abs().sum(axis=1)
-    filtered_df['Max_SHAP_Percentage'] = (
-                                                 filtered_df['Max_SHAP_Value'].abs() / filtered_df['SHAP_Abs_Sum']
-                                         ) * 100
+    filtered_df['Max_SHAP_Percentage'] = (filtered_df['Max_SHAP_Value'].abs() / filtered_df['SHAP_Abs_Sum']) * 100
 
     # Step 4: Filter data by SHAP percentage range from the slider
     filtered_df = filtered_df[
@@ -378,9 +385,11 @@ def plot_crash_location(date_range, crashtype_list, crashkind_list, light_condit
     # Optional: Normalize sizes for better visualization
     max_marker_size = 20  # Maximum size of the marker
     min_marker_size = 5  # Minimum size of the marker
-    filtered_df['Marker_Size'] = (((filtered_df['Marker_Size'] - filtered_df['Marker_Size'].min())
-                                   / (filtered_df['Marker_Size'].max() - filtered_df['Marker_Size'].min()))
-                                  * (max_marker_size - min_marker_size) + min_marker_size)
+    # filtered_df['Marker_Size'] = (((filtered_df['Marker_Size'] - filtered_df['Marker_Size'].min())
+    #                                / (filtered_df['Marker_Size'].max() - filtered_df['Marker_Size'].min()))
+    #                               * (max_marker_size - min_marker_size) + min_marker_size)
+
+    filtered_df['Marker_Size'] = filtered_df['Max_SHAP_Percentage'] * .13  # scale down [0, 100] range
 
     # Step 6: Build the map figure
     fig = px.scatter_mapbox(
@@ -391,9 +400,11 @@ def plot_crash_location(date_range, crashtype_list, crashkind_list, light_condit
         opacity=.7,
         center={'lat': crash_data.center_lat, 'lon': crash_data.center_long},
         mapbox_style="carto-positron",
+        size_max=13,
         hover_data={
             'Datum': True,
             'Max_SHAP_Value': True,
+            'Max_SHAP_Percentage': True,  # Show relative percentage in hover data
             'Unfalltyp_Label': True,
             'Unfallart_Label': True,
             'Lichtverhältnisse_Label': True,
@@ -408,8 +419,11 @@ def plot_crash_location(date_range, crashtype_list, crashkind_list, light_condit
         category_orders={"Most_Impactful_Feature": FEATURES},  # Fixed order
     )
 
-    fig.update_layout(margin={"r": 0, "l": 0, "b": 20})
-    fig['layout']['uirevision'] = 'unchanged'
+    fig.update_layout(margin={"r": 0, "l": 0, "b": 20},
+                      legend_title=dict(text="Feature mit höchstem Einfluss (SHAP)"),  # Custom legend title
+                      uirevision='unchanged'  # Ensure the figure is not reset on update
+                      )
+    # fig['layout']['uirevision'] = 'unchanged'
 
     return fig
 
@@ -718,6 +732,153 @@ def update_shap_waterfall(crash_clicked_data, target_class, selected_features):
 
 
 @callback(
+    Output('average-shap-waterfall-plot', 'figure'),
+    Input('month-range-slider', 'value'),
+    Input('crashtype-check-list', 'value'),
+    Input('crashkind-check-list', 'value'),
+    Input('lightconditions-check-list', 'value'),
+    Input('streetconditions-check-list', 'value'),
+    Input('streettype-check-list', 'value'),
+    Input('uncertainty-score-slider', 'value'),
+    Input('daytime-range-slider', 'value'),
+    Input('confusion-matrix-filters', 'data'),
+    Input('shap-target-radio-items', 'value'),
+    Input('shap-range-slider', 'value'),
+    Input('shap-features-dropdown', 'value')
+)
+def update_average_shap_waterfall(date_range, crashtype_list, crashkind_list, light_conditions_list,
+                                  street_conditions_list, streettype_list, uncertainty_range, daytime_range,
+                                  confusion_matrix_store, target_class, shap_percentage_range, selected_features
+                                  ):
+    """
+    Generate a SHAP waterfall plot based on the average SHAP values for the selected target class.
+    """
+    # Apply filters to the dataset
+    filtered_df = apply_filter_on_df(
+        confusion_matrix_store, crashkind_list, crashtype_list, date_range,
+        daytime_range, light_conditions_list, street_conditions_list,
+        streettype_list, uncertainty_range
+    )
+
+    shap_columns = [col for col in crash_data.df.columns if col.startswith(f"SHAP_{target_class}_")]
+
+    filtered_df['Most_Impactful_Feature'] = filtered_df[shap_columns].abs().idxmax(axis=1)
+    filtered_df['Most_Impactful_Feature'] = filtered_df['Most_Impactful_Feature'].str.replace(
+        f"SHAP_{target_class}_", ""
+    )
+
+    # Step 3: Extract corresponding SHAP value and percentage
+    most_impactful_shap_columns = filtered_df['Most_Impactful_Feature'].apply(
+        lambda feature: f"SHAP_{target_class}_{feature}"
+    )
+    filtered_df['Max_SHAP_Value'] = [
+        filtered_df.at[idx, col] for idx, col in zip(filtered_df.index, most_impactful_shap_columns)
+    ]
+    filtered_df['SHAP_Abs_Sum'] = filtered_df[shap_columns].abs().sum(axis=1)
+    filtered_df['Max_SHAP_Percentage'] = (filtered_df['Max_SHAP_Value'].abs() / filtered_df['SHAP_Abs_Sum']) * 100
+
+    filtered_df = filtered_df[
+        (filtered_df['Max_SHAP_Percentage'] >= shap_percentage_range[0]) &
+        (filtered_df['Max_SHAP_Percentage'] <= shap_percentage_range[1])
+        ]
+
+    # Determine SHAP columns for the selected target class
+    if filtered_df.empty or not shap_columns or not selected_features:
+        # Handle empty filtered_df or missing SHAP columns
+        fig = go.Figure()
+        fig.add_annotation(
+            text="No data available for the selected filters.",
+            xref="paper", yref="paper",
+            x=0.5, y=0.5, showarrow=False,
+            font=dict(size=16, color="red")
+        )
+        return fig
+
+    # Filter the SHAP columns by the selected features
+    selected_shap_columns = [f"SHAP_{target_class}_{feature}" for feature in selected_features if
+                    f"SHAP_{target_class}_{feature}" in shap_columns]
+
+    # Compute the average SHAP values and the average base value
+    avg_shap_values = filtered_df[selected_shap_columns].mean()
+    avg_base_value = filtered_df[f"Base-Value Klasse {target_class}"].mean()
+
+    # Calculate cumulative values for the waterfall plot
+    cumulative_values = [avg_base_value]
+    for shap_value in avg_shap_values:
+        cumulative_values.append(cumulative_values[-1] + shap_value)
+
+    # Initialize the figure
+    fig = go.Figure()
+
+    # Add waterfall bars (rectangle and triangle shapes)
+    for i, (shap_value, feature) in enumerate(zip(avg_shap_values, selected_features)):
+        base = cumulative_values[i]  # Cumulative base before current SHAP value
+        end = base + shap_value  # End of the bar
+        color = "green" if shap_value > 0 else "red"  # Color based on direction
+        height = abs(end - base) / 5  # Triangle height = 20% of the bar's height
+
+        bar_width = 0.48  # Width of rectangle
+
+        # Rectangle (base of the house)
+        fig.add_trace(go.Scatter(
+            x=[i - bar_width, i + bar_width, i + bar_width, i - bar_width, i - bar_width],
+            y=[min(base, end), min(base, end), max(base, end), max(base, end), min(base, end)],
+            fill="toself",
+            fillcolor=color,
+            line=dict(color=color),
+            mode="lines",
+            showlegend=False
+        ))
+
+        # Triangle (roof of the house)
+        fig.add_trace(go.Scatter(
+            x=[i - bar_width, i, i + bar_width],
+            y=[
+                max(base, end) if shap_value > 0 else min(base, end),
+                max(base, end) + height if shap_value > 0 else min(base, end) - height,
+                max(base, end) if shap_value > 0 else min(base, end)
+            ],
+            fill="toself",
+            fillcolor=color,
+            line=dict(color=color),
+            mode="lines",
+            showlegend=False
+        ))
+
+    # Add cumulative values as text annotations
+    text_labels = [f"{cumulative_values[j]:.2f} ({cumulative_values[j] - cumulative_values[j - 1]:+.2f})"
+                   for j in range(1, len(cumulative_values))]
+
+    fig.add_trace(go.Scatter(
+        x=list(range(len(avg_shap_values))),
+        y=cumulative_values[:-1],  # All cumulative values except the last
+        mode="markers+text",
+        text=text_labels,
+        textposition="top center",
+        marker=dict(size=1, color='rgba(0,0,0,0)'),  # Invisible markers
+        showlegend=False
+    ))
+
+    # Finalize figure layout
+    fig.update_layout(
+        title=f"Durchschnitts-SHAP Waterfall Plot für Unfallklasse {target_class}",
+        xaxis=dict(
+            title="Features",
+            tickvals=list(range(len(selected_features))),
+            ticktext=selected_features
+        ),
+        yaxis=dict(
+            title="Durchschnittl. SHAP Verteilung",
+            titlefont=dict(size=11)
+        ),
+        margin=dict(t=30, l=20, r=20, b=20),
+        showlegend=False,
+    )
+
+    return fig
+
+
+@callback(
     [
         Output('shap-range-slider', 'min'),
         Output('shap-range-slider', 'max'),
@@ -782,6 +943,7 @@ def update_shap_slider(shap_target_class, date_range, crashtype_list, crashkind_
     # Default the slider to the full range
     return min_percentage, max_percentage, [min_percentage, max_percentage], marks
 
+
 @callback(
     Output('crashtype-check-list', 'value'),  # Update selected values in checklist
     Input('checkbox-crashtypes', 'value'),  # Listen to checkbox state
@@ -794,6 +956,7 @@ def toggle_crashtypes_checkbox(checked, options):
     else:
         # When the checkbox is unchecked, deselect all items
         return []
+
 
 # Toggle callback for Unfallarten
 @callback(
@@ -809,6 +972,7 @@ def toggle_crashkind_checkbox(checked, options):
         # When the checkbox is unchecked, deselect all items
         return []
 
+
 # Toggle callback for Straßenverhältnisse
 @callback(
     Output('streetconditions-check-list', 'value'),  # Update selected values in checklist
@@ -823,6 +987,7 @@ def toggle_streetconditions_checkbox(checked, options):
         # When the checkbox is unchecked, deselect all items
         return []
 
+
 # Toggle callback for Lichtverhältnisse
 @callback(
     Output('lightconditions-check-list', 'value'),  # Update selected values in checklist
@@ -836,6 +1001,7 @@ def toggle_lightconditions_checkbox(checked, options):
     else:
         # When the checkbox is unchecked, deselect all items
         return []
+
 
 # Toggle callback for Straßenarten
 @callback(
