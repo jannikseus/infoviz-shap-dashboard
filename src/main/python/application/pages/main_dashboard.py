@@ -5,6 +5,7 @@ import plotly.express as px
 import logging.config
 import dash
 from dash import html, dcc, Input, Output, State, callback
+import dash_daq as daq
 import dash_bootstrap_components as dbc
 
 from src.main.python.application.data.data_loader import crash_data, UNFALLTYP_MAPPING, STRASSENART_MAPPING, \
@@ -107,7 +108,14 @@ rows = html.Div(
                                            options=[{'label': 'Unfallklasse 0 (getötet)', 'value': 0},
                                                     {'label': 'Unfallklasse 1 (schwerverletzt)', 'value': 1},
                                                     {'label': 'Unfallklasse 2 (leichtverletzt)', 'value': 2}],
-                                           style={'width': '50%', 'marginTop': '20px'}, value=0),
+                                           style={'width': '50%', 'marginTop': '20px', 'marginBottom': '20px'}, value=0),
+                            html.H6("Markiere Klasse Wahr / Bestimmt"),
+                            daq.ToggleSwitch(
+                                id='unfallklasse-toggle',
+                                label=['Actual (Wahr)', 'Predicted (Bestimmt)'],  # Toggle labels
+                                value=False,  # Default to "Unfallklasse Wahr"
+                                style={'width': '50%', 'marginTop': '20px', 'marginStart': '10px'}
+                            )
                         ]
                     )
                 )],
@@ -147,7 +155,8 @@ rows = html.Div(
                         dbc.Offcanvas(
                             html.Div(
                                 children=[
-                                    dbc.Checkbox(id='checkbox-crashtypes', label=html.B("Unfalltypen"),
+                                    html.Hr(),
+                                    dbc.Checkbox(id='checkbox-crashtypes', label=html.H5("Unfalltypen"),
                                                  style={"font-size": "16px"}, value=True),
                                     dbc.Checklist(
                                         crash_data.crashtype_list,
@@ -156,7 +165,8 @@ rows = html.Div(
                                         inline=False,
                                         style={"marginBottom": "20px"}
                                     ),
-                                    dbc.Checkbox(id='checkbox-crashkind', label=html.B("Unfallarten"),
+                                    html.Hr(),
+                                    dbc.Checkbox(id='checkbox-crashkind', label=html.H5("Unfallarten"),
                                                  style={"font-size": "16px"}, value=True),
                                     dbc.Checklist(
                                         crash_data.crashkind_list,
@@ -165,7 +175,8 @@ rows = html.Div(
                                         inline=False,
                                         style={"marginBottom": "20px"}
                                     ),
-                                    dbc.Checkbox(id='checkbox-streetconditions', label=html.B("Straßenverhältnisse"),
+                                    html.Hr(),
+                                    dbc.Checkbox(id='checkbox-streetconditions', label=html.H5("Straßenverhältnisse"),
                                                  style={"font-size": "16px"}, value=True),
                                     dbc.Checklist(
                                         crash_data.streetconditions_list,
@@ -174,7 +185,8 @@ rows = html.Div(
                                         inline=False,
                                         style={"marginBottom": "20px"}
                                     ),
-                                    dbc.Checkbox(id='checkbox-lightconditions', label=html.B("Lichtverhältnisse"),
+                                    html.Hr(),
+                                    dbc.Checkbox(id='checkbox-lightconditions', label=html.H5("Lichtverhältnisse"),
                                                  style={"font-size": "16px"}, value=True),
                                     dbc.Checklist(
                                         crash_data.lightconditions_list,
@@ -183,7 +195,8 @@ rows = html.Div(
                                         inline=False,
                                         style={"marginBottom": "20px"}
                                     ),
-                                    dbc.Checkbox(id='checkbox-streetkind', label=html.B("Strassenarten"),
+                                    html.Hr(),
+                                    dbc.Checkbox(id='checkbox-streetkind', label=html.H5("Strassenarten"),
                                                  style={"font-size": "16px"}, value=True),
                                     dbc.Checklist(
                                         crash_data.streettype_list,
@@ -313,11 +326,13 @@ layout = dbc.Container(rows, fluid=True)
         Input('confusion-matrix-filters', 'data'),
         Input('shap-target-radio-items', 'value'),
         Input('shap-range-slider', 'value'),
+        Input('unfallklasse-toggle', 'value')
     ]
 )
 def plot_crash_location(date_range, crashtype_list, crashkind_list, light_conditions_list, street_conditions_list,
                         streettype_list, uncertainty_range, daytime_range, confusion_matrix_store, shap_target_class,
-                        shap_percentage_range):
+                        shap_percentage_range, toggle_value):
+    selected_toggle_class = 'Unfallklasse Bestimmt' if toggle_value else 'Unfallklasse Wahr'
     # Step 1: Apply filters
     filtered_df = apply_filter_on_df(
         confusion_matrix_store, crashkind_list, crashtype_list, date_range,
@@ -401,6 +416,7 @@ def plot_crash_location(date_range, crashtype_list, crashkind_list, light_condit
         center={'lat': crash_data.center_lat, 'lon': crash_data.center_long},
         mapbox_style="carto-positron",
         size_max=13,
+        text=filtered_df[selected_toggle_class].map(lambda x: str(x)),
         hover_data={
             'Datum': True,
             'Max_SHAP_Value': True,
@@ -854,6 +870,7 @@ def update_average_shap_waterfall(date_range, crashtype_list, crashkind_list, li
         y=cumulative_values[:-1],  # All cumulative values except the last
         mode="markers+text",
         text=text_labels,
+        textfont={'shadow': 'auto'},
         textposition="top center",
         marker=dict(size=1, color='rgba(0,0,0,0)'),  # Invisible markers
         showlegend=False
