@@ -4,10 +4,10 @@ import plotly.express as px
 import logging.config
 
 from src.main.python.application.html.dashboard_html import get_dashboard_layout, Page
-from src.main.python.application.data.data_loader import data, color_mapping
+from src.main.python.application.data.data_loader import crash_data, COLOR_MAPPING
 
 logger = logging.getLogger('statistics dashboard')
-dash.register_page(__name__, path='/dashboard/statistical-analysis')
+dash.register_page(__name__, path='/dashboard/statistical')
 layout = get_dashboard_layout(Page.STATISTICAL_ANALYSIS)
 
 
@@ -20,7 +20,7 @@ layout = get_dashboard_layout(Page.STATISTICAL_ANALYSIS)
 )
 def update_heatmap(selected_types, selected_vehicle_types, start_date, end_date):
     # Daten nach Zeitraum filtern
-    filtered_data = data[(data['Datum'] >= start_date) & (data['Datum'] <= end_date)]
+    filtered_data = crash_data.df[(crash_data.df['Datum'] >= start_date) & (crash_data.df['Datum'] <= end_date)]
     logger.info(f"Zeitraum gefiltert von {start_date} bis {end_date}")
 
     # Filter anwenden für Unfalltypen
@@ -54,7 +54,7 @@ def update_heatmap(selected_types, selected_vehicle_types, start_date, end_date)
             'Monat': True,
             'Stunde': True
         },
-        color_discrete_map=color_mapping  # Apply color mapping for consistent colors
+        color_discrete_map=COLOR_MAPPING  # Apply color mapping for consistent colors
     )
 
     # Center map and adjust layout
@@ -89,8 +89,8 @@ def update_heatmap(selected_types, selected_vehicle_types, start_date, end_date)
      Input('date-range-picker', 'end_date')]
 )
 def update_pie_chart(selectedData, selected_types, selected_vehicle_types, start_date, end_date):
-    # Filter the data based on date range
-    filtered_data = data[(data['Datum'] >= start_date) & (data['Datum'] <= end_date)]
+    # Filter the crash_data.df based on date range
+    filtered_data = crash_data.df[(crash_data.df['Datum'] >= start_date) & (crash_data.df['Datum'] <= end_date)]
 
     # Apply filters for accident types and vehicle types
     if selected_types:
@@ -108,7 +108,7 @@ def update_pie_chart(selectedData, selected_types, selected_vehicle_types, start
             values=accident_distribution.values,
             title=f"Verteilung der Unfalltypen (Gesamt: {len(filtered_data)})",
             hole=0.3,
-            color_discrete_map=color_mapping
+            color_discrete_map=COLOR_MAPPING
         )
         return fig
 
@@ -117,7 +117,7 @@ def update_pie_chart(selectedData, selected_types, selected_vehicle_types, start
     selected_lats = [point['lat'] for point in selected_points]
     selected_lons = [point['lon'] for point in selected_points]
 
-    # Filter the data to include only the selected points
+    # Filter the crash_data.df to include only the selected points
     selected_rows = filtered_data[
         (filtered_data['Latitude'].isin(selected_lats)) &
         (filtered_data['Longitude'].isin(selected_lons))
@@ -139,7 +139,7 @@ def update_pie_chart(selectedData, selected_types, selected_vehicle_types, start
         values=accident_distribution.values,
         title=f"Verteilung der Unfalltypen in der Auswahl (Anzahl: {len(selected_rows)})",
         hole=0.3,  # For a donut chart
-        color_discrete_map=color_mapping  # Apply the same color mapping for consistency
+        color_discrete_map=COLOR_MAPPING  # Apply the same color mapping for consistency
     )
 
     return fig
@@ -152,14 +152,14 @@ def update_pie_chart(selectedData, selected_types, selected_vehicle_types, start
 )
 def update_line_chart_hourly(day_type):
     if day_type in [0, 1]:
-        # Filter the data for a single type of day
-        filtered_data = data[data['TagKategorie'] == day_type]
+        # Filter the crash_data.df for a single type of day
+        filtered_data = crash_data.df[crash_data.df['TagKategorie'] == day_type]
         hourly_data = filtered_data.groupby('Stunde').size().reset_index(name='counts')
         title = "Unfälle pro Stunde: Feiertag" if day_type == 0 else "Unfälle pro Stunde: Werktag"
         fig = px.line(hourly_data, x='Stunde', y='counts', title=title)
     elif day_type == 2:
-        # Filter the data for both types (Werktag & Feiertag)
-        filtered_data = data[data['TagKategorie'].isin([0, 1])]
+        # Filter the crash_data.df for both types (Werktag & Feiertag)
+        filtered_data = crash_data.df[crash_data.df['TagKategorie'].isin([0, 1])]
         hourly_data = filtered_data.groupby(['TagKategorie', 'Stunde']).size().reset_index(name='counts')
 
         # Map 0 and 1 to descriptive names
@@ -187,11 +187,11 @@ def update_line_chart_hourly(day_type):
 def update_pie_chart_weekly(selected_year_month):
     # إذا تم اختيار "All"، استخدم جميع البيانات
     if selected_year_month == 'All':
-        filtered_data = data  # استخدام كل البيانات بدون تصفية
+        filtered_data = crash_data.df  # استخدام كل البيانات بدون تصفية
     else:
         # تقسيم السنة والشهر من القيمة المختارة
         selected_year, selected_month = map(int, selected_year_month.split('-'))
-        filtered_data = data[(data['Jahr'] == selected_year) & (data['Monat'] == selected_month)]
+        filtered_data = crash_data.df[(crash_data.df['Jahr'] == selected_year) & (crash_data.df['Monat'] == selected_month)]
 
     # تجميع الحوادث حسب الأيام (Feiertag أو Werktag)
     accidents_by_day = filtered_data.groupby('TagKategorie').size().reset_index(name='counts')
@@ -236,7 +236,7 @@ def update_heatmap_hour_type(_):
     }
 
     # تجميع البيانات حسب الساعة والنوع مع حساب عدد الحوادث
-    heatmap_data = data.groupby(['Stunde', 'Unfallart']).size().reset_index(name='counts')
+    heatmap_data = crash_data.df.groupby(['Stunde', 'Unfallart']).size().reset_index(name='counts')
 
     # تحويل "Unfallart" إلى الأسماء المقابلة باستخدام القاموس
     heatmap_data['Unfallart'] = heatmap_data['Unfallart'].map(unfallart_names)
@@ -262,9 +262,9 @@ def update_heatmap_hour_type(_):
 def update_bar_chart_type_monthly(selected_year):
     # التحقق من القيمة المختارة
     if selected_year == 'All':
-        type_monthly_data = data.copy()  # استخدام كل البيانات بدون تصفية
+        type_monthly_data = crash_data.df.copy()  # استخدام كل البيانات بدون تصفية
     else:
-        type_monthly_data = data[data['Jahr'] == selected_year]  # تصفية البيانات بناءً على السنة المحددة
+        type_monthly_data = crash_data.df[crash_data.df['Jahr'] == selected_year]  # تصفية البيانات بناءً على السنة المحددة
 
     # حساب عدد الحوادث لكل شهر حسب نوع الحادث
     type_monthly_data = type_monthly_data.groupby(['Monat', 'Unfalltyp']).size().reset_index(name='counts')
@@ -317,7 +317,7 @@ def update_bar_chart_type_monthly(selected_year):
 # )
 # def update_pie_chart_unfallklasse(selected_year, selected_month, selected_unfallklasse):
 #     # تصفية البيانات بناءً على السنة والشهر وUnfallklasse Bestimmt المحددة
-#     unfallklasse_data = data.copy()
+#     unfallklasse_data = crash_data.df.copy()
 #
 #     if selected_year != 'All':
 #         unfallklasse_data = unfallklasse_data[unfallklasse_data['Jahr'] == selected_year]
@@ -373,7 +373,7 @@ def update_bar_chart_type_monthly(selected_year):
 )
 def update_pie_chart_severity(selected_year, selected_month):
     # تصفية البيانات بناءً على السنة والشهر المحددين
-    severity_data = data.copy()
+    severity_data = crash_data.df.copy()
 
     if selected_year != 'All':
         severity_data = severity_data[severity_data['Jahr'] == selected_year]
@@ -425,9 +425,9 @@ def update_bar_chart_vehicle_monthly(selected_year):
 
     # التحقق إذا كانت السنة المختارة هي "all"
     if selected_year == 'all':
-        filtered_data = data.copy()  # استخدام جميع البيانات إذا كانت السنة "all"
+        filtered_data = crash_data.df.copy()  # استخدام جميع البيانات إذا كانت السنة "all"
     else:
-        filtered_data = data[data['Jahr'] == selected_year]
+        filtered_data = crash_data.df[crash_data.df['Jahr'] == selected_year]
 
     # تجميع البيانات بناءً على الشهر
     monthly_data = filtered_data.groupby('Monat')[vehicle_columns].sum().reset_index()
@@ -454,15 +454,15 @@ def update_bar_chart_vehicle_monthly(selected_year):
 def update_pie_chart_monthly(selected_year):
     # تصفية البيانات بناءً على السنة المختارة أو جميع السنوات إذا كانت "all"
     if selected_year == 'all':
-        monthly_data = data.copy()  # استخدام جميع البيانات إذا كانت السنة "all"
+        monthly_data = crash_data.df.copy()  # استخدام جميع البيانات إذا كانت السنة "all"
     else:
-        monthly_data = data[data['Jahr'] == selected_year]
+        monthly_data = crash_data.df[crash_data.df['Jahr'] == selected_year]
 
     # التحقق من وجود بيانات بعد التصفية
     if monthly_data.empty:
         # إرجاع مخطط فارغ إذا لم تكن هناك بيانات
         return {
-            "data": [],
+            "crash_data.df": [],
             "layout": {
                 "title": "Keine Daten verfügbar"
             }
@@ -492,7 +492,7 @@ def update_pie_chart_monthly(selected_year):
     # التحقق مما إذا كان هناك أي حوادث
     if accident_types.empty:
         return {
-            "data": [],
+            "crash_data.df": [],
             "layout": {
                 "title": "Keine Unfallarten verfügbar"
             }
@@ -519,7 +519,7 @@ def update_pie_chart_monthly(selected_year):
 )
 def update_scatter_speed_accidents(selected_year, selected_month):
     # تصفية البيانات بناءً على السنة والشهر المختارين
-    filtered_data = data.copy()
+    filtered_data = crash_data.df.copy()
 
     if selected_year != 'all':
         filtered_data = filtered_data[filtered_data['Jahr'] == selected_year]

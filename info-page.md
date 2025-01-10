@@ -1,10 +1,3 @@
-import dash
-from dash import html, dcc
-
-dash.register_page(__name__, path='/')
-
-layout = html.Div([
-    dcc.Markdown('''
 ## Anforderungen
 ### Technologische Rahmenbedingungen
 - [x] Webanwendung
@@ -31,6 +24,7 @@ layout = html.Div([
 ### Sonstiges
  - [ ] Sortieren der Werte bei farblichen Markierungen für besseres Vergleichen der Datenpunkte
  - [ ] Zusammenführen einzelner Visualisierungen in eine Gesamtvisualisierung
+ - [ ] Verwendung alternativer Visualisierungen, die besser geeignet sind (Feedback?)
 ## Hintergrund dieses Projektes
 
 Es wurde eine Machine Learning Modell (XGBoost) entwickelt, welches Verkehrsunfälle nach ihrem Ausgang klassifiziert. Faktoren wie Licht, Straßenbeschaffenheit oder
@@ -65,7 +59,3 @@ der Modellunsicherheit zusammen visualisiert wird
 
 - **Info.txt**
   - a. Informationen zu allen Spalten in der csv.
-
-
-    ''')
-], style={"padding": "10px", "border": "1px solid black", "borderRadius": "5px"})

@@ -6,10 +6,10 @@ import pandas as pd
 import logging.config
 
 from src.main.python.application.html.dashboard_html import get_dashboard_layout, Page
-from src.main.python.application.data.data_loader import data
+from src.main.python.application.data.data_loader import crash_data
 
 logger = logging.getLogger('ml dashboard')
-dash.register_page(__name__, path='/dashboard/ml-data')
+dash.register_page(__name__, path='/dashboard/machine-learning')
 layout = get_dashboard_layout(Page.MACHINE_LEARNING)
 
 
@@ -24,7 +24,7 @@ def update_parallel_coordinates(selected_columns):
 
     # Create Parallel Coordinates Plot using Plotly
     fig = px.parallel_coordinates(
-        data[selected_columns],
+        crash_data.df[selected_columns],
         color='Unsicherheits-Score',  # Assuming 'Unsicherheits-Score' for coloring
         color_continuous_scale=px.colors.diverging.Tealrose,
         labels={col: col for col in selected_columns},
@@ -40,7 +40,7 @@ def update_parallel_coordinates(selected_columns):
 )
 def update_confusion_matrix(_):
     # إنشاء مصفوفة الارتباك بين 'Unfallklasse Wahr' و 'Unfallklasse Bestimmt'
-    confusion_matrix = pd.crosstab(data['Unfallklasse Wahr'], data['Unfallklasse Bestimmt'])
+    confusion_matrix = pd.crosstab(crash_data.df['Unfallklasse Wahr'], crash_data.df['Unfallklasse Bestimmt'])
 
     # إنشاء خريطة حرارية باستخدام Plotly Express
     fig = px.imshow(confusion_matrix,

@@ -12,12 +12,20 @@ from src.main.python.application.html.html_element_loader import date_picker_ran
 
 
 class Page(Enum):
-    STATISTICAL_ANALYSIS = 0,
-    MACHINE_LEARNING = 1,
-    SHAP_ANALYSIS = 2
+    MAIN_DASHBOARD = 0
+    STATISTICAL_ANALYSIS = 1,
+    MACHINE_LEARNING = 2,
+    SHAP_ANALYSIS = 3
 
 
-def get_dashboard_layout(page: Page = Page.STATISTICAL_ANALYSIS):
+def get_dashboard_layout(page: Page = Page.MAIN_DASHBOARD):
+    if page == Page.MAIN_DASHBOARD:
+        return html.Div([
+            html.H2("Main Dashboard: Analyse von Verkehrsunfalldaten in Mainz"),
+
+            #dcc.Graph(id='mapbox'),
+        ])
+
     if page == Page.STATISTICAL_ANALYSIS:
         return html.Div([
             html.H2("Explorative und statistische Analyse"),
@@ -160,6 +168,7 @@ def get_dashboard_layout(page: Page = Page.STATISTICAL_ANALYSIS):
             html.Div([
                 dcc.Graph(id='shap-avg-plot', style={'margin': '20px'})
             ]),
+
 
             # SHAP geospatial map
             html.H3("SHAP Geospatial Shap Value Visualization", style={"text-align": "center"}),
