@@ -599,7 +599,7 @@ def update_scatter_speed_accidents(selected_year, selected_month):
 )
 def update_bar_chart_street(selected_year, selected_month, selected_severity):
     # فلترة البيانات بناءً على السنة والشهر ودرجة الخطورة
-    filtered_data = data
+    filtered_data = crash_data.df.copy()
 
     # إذا كانت "All" غير محددة، قم بتطبيق الفلترة
     if selected_year != 'All':
@@ -634,7 +634,7 @@ def update_bar_chart_street(selected_year, selected_month, selected_severity):
 )
 def update_bar_chart_unfallarten(selected_year, selected_month):
     # تصفية البيانات بناءً على السنة والشهر المحددين مع دعم "All"
-    filtered_data = data.copy()
+    filtered_data = crash_data.df.copy()
 
     if selected_year != 'All':
         filtered_data = filtered_data[filtered_data['Jahr'] == selected_year]
