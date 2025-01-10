@@ -144,6 +144,8 @@ def update_pie_chart(selectedData, selected_types, selected_vehicle_types, start
 
     return fig
 
+
+# 1. Line Chart: Accidents by Hour
 @callback(
     Output('line-chart-hourly', 'figure'),
     [Input('day-type-dropdown', 'value')]
@@ -202,6 +204,12 @@ def update_pie_chart_weekly(selected_year_month):
         hole=0.3,
         names='TagKategorie',
         title=f"Unfälle nach Wochentagen im {selected_year_month}" if selected_year_month != 'All' else "Unfälle nach Wochentagen für alle Jahre"
+    )
+
+    # تخصيص الألوان
+    fig.update_traces(
+        # marker=dict(colors=['blue', 'red']),
+        showlegend=True
     )
 
     return fig
@@ -276,13 +284,17 @@ def update_bar_chart_type_monthly(selected_year):
     type_monthly_data['Unfalltyp_text'] = type_monthly_data['Unfalltyp'].map(
         lambda x: f"{x} - {unfalltyp_mapping.get(x, 'Unbekannt')}")
 
+    # تحويل "Unfalltyp" إلى نص لتجنب أي ترتيب ضمني للفئات
+    type_monthly_data['Unfalltyp'] = type_monthly_data['Unfalltyp'].map(unfalltyp_mapping)
+
     # إنشاء الرسم البياني
     fig = px.bar(
         type_monthly_data,
         x='Monat',
         y='counts',
-        color='Unfalltyp',
-        title=f"Unfälle pro Monat nach Unfalltyp im Jahr {selected_year}" if selected_year != 'All' else "Unfälle pro Monat nach Unfalltyp für alle Jahre"
+        color='Unfalltyp',  # الألوان التصنيفية تلقائية بناءً على أسماء الأنواع
+        title=f"Unfälle pro Monat nach Unfalltyp im Jahr {selected_year}" if selected_year != 'All' else "Unfälle pro Monat nach Unfalltyp für alle Jahre",
+        barmode='stack'  # Stacked Bar Chart
     )
 
     # تخصيص النصوص التي تظهر عند التمرير
@@ -292,6 +304,7 @@ def update_bar_chart_type_monthly(selected_year):
     )
 
     return fig
+
 
 
 # 77. Pie Chart: Distribution of Accidents by Severity with Year and Month filter
@@ -394,7 +407,7 @@ def update_pie_chart_severity(selected_year, selected_month):
     # تخصيص المظهر ومحتوى الـ hover
     fig.update_traces(
         textinfo="percent+label",
-        marker=dict(colors=['blue', 'orange', 'red']),
+        # marker=dict(colors=['blue', 'orange', 'red']),
         showlegend=True,
         hovertemplate="<b>%{label}</b>: %{percent} <br> Anzahl: %{value}"
     )
@@ -575,4 +588,105 @@ def update_scatter_speed_accidents(selected_year, selected_month):
     fig.update_traces(marker=dict(size=15))
 
     return fig
+
+
+# Callback 11: Bar Chart for Distribution of Accidents by Street Name with Year, Month, and Severity filters
+@callback(
+    Output('bar-chart-street', 'figure'),
+    [Input('year-dropdown-street', 'value'),
+     Input('month-dropdown-street', 'value'),
+     Input('severity-dropdown-street', 'value')]
+)
+def update_bar_chart_street(selected_year, selected_month, selected_severity):
+    # فلترة البيانات بناءً على السنة والشهر ودرجة الخطورة
+    filtered_data = data
+
+    # إذا كانت "All" غير محددة، قم بتطبيق الفلترة
+    if selected_year != 'All':
+        filtered_data = filtered_data[filtered_data['Jahr'] == selected_year]
+
+    if selected_month != 'All':
+        filtered_data = filtered_data[filtered_data['Monat'] == selected_month]
+
+    filtered_data = filtered_data[filtered_data['Unfallklasse Wahr'] == selected_severity]
+
+    # تجميع البيانات حسب "Stadtteil" (اسم الشارع أو المنطقة) وحساب عدد الحوادث
+    street_data = filtered_data['Stadtteil'].value_counts().reset_index(name='counts')
+    street_data.columns = ['Stadtteil', 'counts']
+
+    # إنشاء الرسم البياني
+    fig = px.bar(
+        street_data,
+        x='Stadtteil',
+        y='counts',
+        title=f"Verteilung der Unfälle nach Stadtteil ({selected_month}/{selected_year}) - Schweregrad {selected_severity}",
+        labels={'counts': 'Anzahl der Unfälle', 'Stadtteil': 'Stadtteil'}
+    )
+
+    return fig
+
+
+# Callback12: Bar Chart for Unfallarten (Accident Types) per Month and Year instead of pie chart 9
+@callback(
+    Output('bar-chart-unfallarten', 'figure'),
+    [Input('year-dropdown-unfallarten', 'value'),
+     Input('month-dropdown-unfallarten', 'value')]
+)
+def update_bar_chart_unfallarten(selected_year, selected_month):
+    # تصفية البيانات بناءً على السنة والشهر المحددين مع دعم "All"
+    filtered_data = data.copy()
+
+    if selected_year != 'All':
+        filtered_data = filtered_data[filtered_data['Jahr'] == selected_year]
+
+    if selected_month != 'All':
+        filtered_data = filtered_data[filtered_data['Monat'] == selected_month]
+
+    # قاموس لتغيير القيم الرقمية إلى نصوص توضيحية
+    accident_type_mapping = {
+        1: 'Zusammenstoß mit anfahrendem/anhaltendem/ruhendem Fahrzeug',
+        2: 'Zusammenstoß mit vorausfahrendem/wartendem Fahrzeug',
+        3: 'Zusammenstoß mit seitlich in gleicher Richtung fahrendem Fahrzeug',
+        4: 'Zusammenstoß mit entgegenkommendem Fahrzeug',
+        5: 'Zusammenstoß mit einbiegendem/kreuzendem Fahrzeug',
+        6: 'Zusammenstoß zwischen Fahrzeug und Fußgänger',
+        7: 'Aufprall auf Fahrbahnhindernis',
+        8: 'Abkommen von Fahrbahn nach rechts',
+        9: 'Abkommen von Fahrbahn nach links',
+        0: 'Unfall anderer Art'
+    }
+
+    # استبدال القيم الرقمية بالنصوص التوضيحية
+    filtered_data['Unfallart'] = filtered_data['Unfallart'].map(accident_type_mapping)
+
+    # حساب عدد الحوادث لكل نوع حادث
+    accident_counts = filtered_data['Unfallart'].value_counts().reset_index()
+    accident_counts.columns = ['Accident Type', 'Count']
+
+    # إنشاء Bar Chart
+    fig = px.bar(
+        accident_counts,
+        x='Count',  # عرض عدد الحوادث على المحور X
+        y='Accident Type',  # عرض أنواع الحوادث على المحور Y
+        orientation='h',  # جعل الأعمدة أفقية
+        title=f"Unfallarten im Monat {selected_month} und Jahr {selected_year}" if selected_year != 'All' and selected_month != 'All' else "Unfallarten für alle Jahre und Monate",
+        color='Accident Type',  # إضافة ألوان لكل فئة
+        color_discrete_sequence=px.colors.qualitative.Set3  # تخصيص الألوان
+    )
+
+    # تخصيص الـ hover ليظهر مزيد من التفاصيل عند التمرير
+    fig.update_traces(
+        hovertemplate="<b>%{y}</b><br>Anzahl der Unfälle: %{x}<extra></extra>"
+    )
+
+    # ضبط المحاور والتنسيق
+    fig.update_layout(
+        yaxis=dict(tickmode='linear'),
+        xaxis_title="Anzahl der Unfälle",
+        yaxis_title="Unfallart",
+        showlegend=False
+    )
+
+    return fig
+
 

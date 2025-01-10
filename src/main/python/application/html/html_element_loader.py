@@ -207,3 +207,54 @@ scatter_plot_correlations = html.Div([
         ),
     ], style={'width': '48%', 'display': 'inline-block', 'margin-left': '10px'})
 ])
+
+# Callback 11: Bar Chart for Distribution of Accidents by Street Name with Year, Month, and Severity filters
+Bar_Chart_for_Accedents = html.Div([
+    html.Div([
+        html.Label("Wählen Sie das Jahr:"),
+        dcc.Dropdown(
+            id='year-dropdown-street',
+            options=[{'label': 'All', 'value': 'All'}] + [{'label': str(year), 'value': year} for year in range(2016, 2023)],
+            value='All'  # القيمة الافتراضية هي "All"
+        ),
+        html.Label("Wählen Sie den Monat:"),
+        dcc.Dropdown(
+            id='month-dropdown-street',
+            options=[{'label': 'All', 'value': 'All'}] + [{'label': str(month), 'value': month} for month in range(1, 13)],
+            value='All'  # القيمة الافتراضية هي "All"
+        ),
+        html.Label("Wählen Sie den Schweregrad des Unfalls:"),
+        dcc.Dropdown(
+            id='severity-dropdown-street',
+            options=[
+                {'label': 'Unfall mit Getöteten', 'value': 0},
+                {'label': 'Unfall mit Schwerverletzten', 'value': 1},
+                {'label': 'Unfall mit Leichtverletzten', 'value': 2}
+            ],
+            value=2
+        )
+    ], style={'width': '48%', 'display': 'inline-block'}),
+])
+
+# Bar Chart 12: Accidents by Unfallart per Month and Year filter instead of pie chart 9
+Bar_Chart_by_Unfallart = html.Div([
+    html.Div([
+        html.Label("Wählen Sie das Jahr:"),
+        dcc.Dropdown(
+            id='year-dropdown-unfallarten',
+            options=[{'label': 'All', 'value': 'All'}] + [{'label': str(year), 'value': year} for year in
+                                                          range(2016, 2023)],
+            value='All'  # الخيار الافتراضي هو "All"
+        ),
+        html.Label("Wählen Sie den Monat:"),
+        dcc.Dropdown(
+            id='month-dropdown-unfallarten',
+            options=[{'label': 'All', 'value': 'All'}] + [{'label': str(month), 'value': month} for month in
+                                                          range(1, 13)],
+            value='All'  # الخيار الافتراضي هو "All"
+        ),
+    ], style={'width': '48%', 'display': 'inline-block'})
+
+])
+
+

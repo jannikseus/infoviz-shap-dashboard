@@ -6,9 +6,9 @@ from src.main.python.application.html.html_element_loader import date_picker_ran
     dropdown_car_types, \
     radio_items_shap_class, dropdown_shap_sample_index, line_chart_accidents_per_hour, \
     bar_chart_accidents_by_vehicle, bar_chart_accidents_by_type, pie_chart_accidents_dist, scatter_plot_correlations, \
-    pie_chart_accident_types_by_year, \
+    pie_chart_accident_types_by_year,  Bar_Chart_by_Unfallart,\
     pie_chart_accident_types_by_day, parallel_coordinates_plot, \
-    confusion_matrix_heatmap, dropdown_select_features, interaction_selector, feature_selector
+    confusion_matrix_heatmap, dropdown_select_features, interaction_selector, feature_selector, Bar_Chart_for_Accedents\
 
 
 class Page(Enum):
@@ -68,6 +68,14 @@ def get_dashboard_layout(page: Page = Page.STATISTICAL_ANALYSIS):
             # 10. Scatter Plot: Correlation between Lighting, Road Conditions, and Accident Type (without filter).
             scatter_plot_correlations,
             html.Div(id='scatter-speed-accidents-container', children=[dcc.Graph(id='scatter-speed-accidents')]),
+
+            # Callback 11: Bar Chart for Distribution of Accidents by Street Name with Year, Month, and Severity filters
+            Bar_Chart_for_Accedents,
+            html.Div(id='bar-chart-street-container', children=[dcc.Graph(id='bar-chart-street')]),
+
+            # Bar Chart 12: Accidents by Unfallart per Month and Year filter instead of pie chart 9
+            Bar_Chart_by_Unfallart,
+            dcc.Graph(id='bar-chart-unfallarten'),
 
             # DatePickerRange für Zeitraum
             date_picker_range,
