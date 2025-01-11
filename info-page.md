@@ -1,3 +1,117 @@
+# Marks and Channels in the Crash Data Dashboard
+
+This page outlines the visualizations implemented in the crash data dashboard, explaining the marks, channels, and their reasoning, inspired by Tamara Munzner's theory of **Marks and Channels**. The structure identifies key components, associated visualization strategies, and their alignment with data representation goals.
+It also provides an overview of the visualization logic and serves as a reference for interpreting the dashboard's interactive elements.
+
+
+---
+
+## 1. **Map Visualization**
+### Description:
+A scatter map with geographical crash locations using **Latitudes** and **Longitudes**.
+
+### Marks:
+- **Points**: Represent individual crash locations.
+
+### Channels:
+- **Position (x, y)**: Used to spatially encode latitude and longitude.
+- **Color**: Encodes the most impactful SHAP feature affecting the crash's prediction class.
+- **Size**: Encodes SHAP value magnitude, highlighting the relative contribution of each feature.
+
+### Reasoning:
+The map utilizes **position** for location and **color** for categorical feature encoding (most impactful SHAP feature). **Size** highlights key crashes with strong SHAP influences, allowing quick identification of areas requiring attention.
+
+---
+
+## 2. **Confusion Matrix**
+### Description:
+A grid plot showing a confusion matrix for predicted (`Bestimmt`) and actual (`Wahr`) crash classes.
+
+### Marks:
+- **Rectangles**: Represent grid cells, one per combination of predicted vs actual class.
+
+### Channels:
+- **Color**: Encodes cell magnitude (e.g., number of crashes) via a sequential color scale.
+- **Position (x, y)**: Encodes categories for "actual" (row) and "predicted" (column).
+
+### Reasoning:
+The matrix uses **color** to encode cell magnitude. Rectangles simplify data interaction (click for filtering). Labels ensure categorical clarity.
+
+---
+
+## 3. **Range Sliders**
+### Description:
+Interactive range sliders for temporal (month, hour) and metric filtering (e.g., SHAP percentage, uncertainty).
+
+### Marks:
+- **Lines/Tracks**: Represent ranges visually.
+- **Text**: Numeric labels anchor slider positions.
+
+### Channels:
+- **Position (1D)**: Encodes the temporal or metric range along the slider track.
+
+### Reasoning:
+Sliders simplify filtering large datasets through intuitive numeric ranges. For instance, the "hourly" slider adjusts the dataset by accident occurrence time.
+
+---
+
+## 4. **SHAP Waterfall Plot**
+### Description:
+A visual breakdown of SHAP values, showing feature contributions to a prediction.
+
+### Marks:
+- **Arrows**: Represent feature value contributions to the final prediction.
+
+### Channels:
+- **Color, Direction**: Encodes contribution direction (green: positive, red: negative).
+- **Length/Size**: Represents the SHAP value magnitude.
+- **Position (x-axis)**: Shows features.
+- **Position (y-axis)**: Aggregated impact ending with the prediction score.
+
+### Reasoning:
+The plot decomposes the decision into visual steps for explainability, emphasizing relative contributions via size and positive/negative direction via color.
+
+---
+
+## 5. **Time-Based Animation**
+### Description:
+Interactive temporal animation controls the progression of events (e.g., crashes over time).
+
+### Marks:
+- **Points** (same as the map).
+
+### Channels:
+- **Temporal Position**: Time advances, changing visibility and attributes dynamically.
+
+### Reasoning:
+Animations add a temporal lens to static data, illustrating the evolution of events like monthly or yearly crash patterns.
+
+---
+
+## 6. **Filter Controls (Checklist, Toggles)**
+### Description:
+Filtering interacts with map and confusion matrix visualizations.
+
+### Marks:
+- **Boxes (Toggles/Checkboxes)**: Encodes enabled/disabled filters.
+
+### Channels:
+- **Selection State (Presence/Absence)**: Applied as a binary toggle.
+- **Labels/Text**: Ensure clarity of filter purpose.
+
+### Reasoning:
+Interactivity focuses user attention on relevant subgroups of data, dynamically altering visual outputs and aiding exploration.
+
+---
+
+## References
+
+- Munzner, Tamara. [Marks and Channels](https://www.csl.mtu.edu/cs5631.ck/common/05-Marks-Channels.pdf): Theory on effective visualization encodings.
+- Dash and Plotly Documentation for implementing interactive dashboards.
+
+---
+
+
 ## Anforderungen
 ### Technologische Rahmenbedingungen
 - [x] Webanwendung
@@ -22,9 +136,9 @@
 - [x] Integration der Modellunsicherheit in die Visualisierung
 
 ### Sonstiges
- - [ ] Sortieren der Werte bei farblichen Markierungen für besseres Vergleichen der Datenpunkte
- - [ ] Zusammenführen einzelner Visualisierungen in eine Gesamtvisualisierung
- - [ ] Verwendung alternativer Visualisierungen, die besser geeignet sind (Feedback?)
+ - [x] Sortieren der Werte bei farblichen Markierungen für besseres Vergleichen der Datenpunkte
+ - [x] Zusammenführen einzelner Visualisierungen in eine Gesamtvisualisierung
+ - [x] Verwendung alternativer Visualisierungen, die besser geeignet sind (umgesetzt nach Feedback)
 ## Hintergrund dieses Projektes
 
 Es wurde eine Machine Learning Modell (XGBoost) entwickelt, welches Verkehrsunfälle nach ihrem Ausgang klassifiziert. Faktoren wie Licht, Straßenbeschaffenheit oder

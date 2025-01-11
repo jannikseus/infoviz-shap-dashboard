@@ -108,7 +108,8 @@ rows = html.Div(
                                            options=[{'label': 'Unfallklasse 0 (getötet)', 'value': 0},
                                                     {'label': 'Unfallklasse 1 (schwerverletzt)', 'value': 1},
                                                     {'label': 'Unfallklasse 2 (leichtverletzt)', 'value': 2}],
-                                           style={'width': '50%', 'marginTop': '20px', 'marginBottom': '20px'}, value=0),
+                                           style={'width': '50%', 'marginTop': '20px', 'marginBottom': '20px'},
+                                           value=0),
                             html.H6("Markiere Klasse Wahr / Bestimmt"),
                             daq.ToggleSwitch(
                                 id='unfallklasse-toggle',
@@ -409,23 +410,27 @@ def plot_crash_location(date_range, crashtype_list, crashkind_list, light_condit
     # Step 6: Build the map figure
     fig = px.scatter_mapbox(
         filtered_df,
-        lat='Latitude', lon='Longitude',
-        zoom=11, height=600,
+        lat='Latitude',
+        lon='Longitude',
+        zoom=11,
+        height=600,
         title=None,
         opacity=.7,
         center={'lat': crash_data.center_lat, 'lon': crash_data.center_long},
         mapbox_style="carto-positron",
         size_max=13,
-        text=filtered_df[selected_toggle_class].map(lambda x: str(x)),
+        text=filtered_df[selected_toggle_class].astype(str),
         hover_data={
             'Datum': True,
+            'Unsicherheits-Score': True,
             'Max_SHAP_Value': True,
-            'Max_SHAP_Percentage': True,  # Show relative percentage in hover data
+            'Max_SHAP_Percentage': True,
             'Unfalltyp_Label': True,
             'Unfallart_Label': True,
             'Lichtverhältnisse_Label': True,
             'Straßenverhältnisse_Label': True,
             'Straßenart_Label': True,
+            'Marker_Size': False,
             'Latitude': False,
             'Longitude': False
         },
@@ -433,6 +438,28 @@ def plot_crash_location(date_range, crashtype_list, crashkind_list, light_condit
         size='Marker_Size',
         color_discrete_map=SHAP_FEATURES_COLOR_MAP,
         category_orders={"Most_Impactful_Feature": FEATURES},  # Fixed order
+    )
+
+    # Modify hovertemplate to avoid displaying unwanted fields
+    fig.update_traces(
+        hovertemplate=(
+            "Datum: %{customdata[0]}<br>"
+            "Unsicherheits-Score: %{customdata[1]}<br>"
+            "Max SHAP Value: %{customdata[2]}<br>"
+            "Max SHAP Percentage: %{customdata[3]}<br>"
+            "Unfalltyp: %{customdata[4]}<br>"
+            "Unfallart: %{customdata[5]}<br>"
+            "Lichtverhältnisse: %{customdata[6]}<br>"
+            "Straßenverhältnisse: %{customdata[7]}<br>"
+            "Straßenart: %{customdata[8]}<extra></extra>"
+        ),
+        customdata=filtered_df[
+            [
+                'Datum', 'Unsicherheits-Score', 'Max_SHAP_Value', 'Max_SHAP_Percentage',
+                'Unfalltyp_Label', 'Unfallart_Label', 'Lichtverhältnisse_Label',
+                'Straßenverhältnisse_Label', 'Straßenart_Label'
+            ]
+        ].values
     )
 
     fig.update_layout(margin={"r": 0, "l": 0, "b": 20},
@@ -812,7 +839,7 @@ def update_average_shap_waterfall(date_range, crashtype_list, crashkind_list, li
 
     # Filter the SHAP columns by the selected features
     selected_shap_columns = [f"SHAP_{target_class}_{feature}" for feature in selected_features if
-                    f"SHAP_{target_class}_{feature}" in shap_columns]
+                             f"SHAP_{target_class}_{feature}" in shap_columns]
 
     # Compute the average SHAP values and the average base value
     avg_shap_values = filtered_df[selected_shap_columns].mean()
