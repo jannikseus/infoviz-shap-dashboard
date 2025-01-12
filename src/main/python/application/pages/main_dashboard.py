@@ -723,7 +723,7 @@ def update_shap_waterfall(crash_clicked_data, target_class, selected_features):
         raise ValueError(f"No matching row found for crash location: Latitude={lat}, Longitude={lon}")
 
     row = row.iloc[0]  # Extract the single matching row as a Series
-
+    probability = row[f'Wahrscheinlichkeit Klasse {target_class}']
     names_with_base = get_shap_column_names(data=crash_data.df, shap_class=target_class, include_base=True)
     shap_columns = [f"SHAP_{target_class}_{col}" for col in selected_features if
                     f"SHAP_{target_class}_{col}" in names_with_base]
@@ -791,7 +791,7 @@ def update_shap_waterfall(crash_clicked_data, target_class, selected_features):
 
     # Finalize figure layout
     fig.update_layout(
-        title=f"SHAP Waterfall Plot: Crash at Lat={lat}, Lon={lon}",
+        title=f"SHAP Waterfall Plot: Unfall bei Lat={lat}, Lon={lon}, Unfallklasse {target_class} mit {probability:.4f}%",
         xaxis=dict(
             title="Features",
             tickvals=list(range(len(selected_features))),
