@@ -15,7 +15,7 @@ nav = dbc.Nav(
         dbc.NavItem(dbc.NavLink("Map Visualization", active="exact", href="/dashboard")),
         dbc.NavItem(dbc.NavLink("Statistische Analyse", active="exact", href="/dashboard/statistical")),
         dbc.NavItem(dbc.NavLink("Machine Learning Analyse", active="exact", href="/dashboard/machine-learning")),
-        dbc.NavItem(dbc.NavLink("SHAP Values Analyse", active="exact", href="/dashboard/shap")),
+        dbc.NavItem(dbc.NavLink("SHAP Values Analyse", active="exact", href="/dashboard/shap", disabled=True)),
     ],
     pills=True,
     fill=True,
