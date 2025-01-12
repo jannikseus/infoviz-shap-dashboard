@@ -42,6 +42,7 @@ initial_filters = [
     and the crash type (type_list)
 """
 
+unique_stadtteile = sorted(crash_data.df['Stadtteil'].unique())
 rows = html.Div(
     children=[
         dbc.Row(
@@ -108,7 +109,8 @@ rows = html.Div(
                                            options=[{'label': 'Unfallklasse 0 (getötet)', 'value': 0},
                                                     {'label': 'Unfallklasse 1 (schwerverletzt)', 'value': 1},
                                                     {'label': 'Unfallklasse 2 (leichtverletzt)', 'value': 2}],
-                                           style={'width': '50%', 'marginTop': '20px', 'marginBottom': '20px'}, value=0),
+                                           style={'width': '50%', 'marginTop': '20px', 'marginBottom': '20px'},
+                                           value=0),
                             html.H6("Markiere Klasse Wahr / Bestimmt"),
                             daq.ToggleSwitch(
                                 id='unfallklasse-toggle',
@@ -118,7 +120,23 @@ rows = html.Div(
                             )
                         ]
                     )
-                )],
+                ),
+                dbc.Col(
+                    html.Div(
+                        children=[
+                            html.H6("Stadtteile: Lasso-Presets"),
+                            dcc.Dropdown(
+                                id='stadtteile-preset-dropdown',
+                                options=[{'label': stadtteil, 'value': stadtteil} for stadtteil in unique_stadtteile],
+                                value=unique_stadtteile,
+                                placeholder="Select a Stadtteil preset",
+                                multi=True,
+                                style={'maxHeight': '200px', 'overflowY': 'auto', 'width': '300px'},
+                            )
+                        ]
+                    )
+                )
+            ],
             style={'marginBottom': '-40px'}
         ),
 
@@ -138,6 +156,10 @@ rows = html.Div(
                                     dbc.Button("🛈 Legende", id="open-offcanvas-legend", n_clicks=0,
                                                style={"margin": "5px"}),
                                     dbc.Button("▶⏸ Play/Pause", id="play-button", n_clicks=0, style={"margin": "5px"}),
+                                    dcc.Location(id="page-reloader", refresh=True),
+                                    dbc.Button(
+                                        "↺ Reset Filter", id="reset-filters-button", n_clicks=0, style={"margin": "5px"}
+                                    ),
                                 ],
                                 style={"marginLeft": "10px", "marginBottom": "10px"}
                                 # Align below and to the left of the map
@@ -326,18 +348,20 @@ layout = dbc.Container(rows, fluid=True)
         Input('confusion-matrix-filters', 'data'),
         Input('shap-target-radio-items', 'value'),
         Input('shap-range-slider', 'value'),
-        Input('unfallklasse-toggle', 'value')
+        Input('unfallklasse-toggle', 'value'),
+        Input('stadtteile-preset-dropdown', 'value'),  # Add Stadtteile preset input
+        Input('mapbox', 'selectedData'),  # Manual lasso selection
     ]
 )
 def plot_crash_location(date_range, crashtype_list, crashkind_list, light_conditions_list, street_conditions_list,
                         streettype_list, uncertainty_range, daytime_range, confusion_matrix_store, shap_target_class,
-                        shap_percentage_range, toggle_value):
+                        shap_percentage_range, toggle_value, selected_stadtteile, lasso_selection):
     selected_toggle_class = 'Unfallklasse Bestimmt' if toggle_value else 'Unfallklasse Wahr'
     # Step 1: Apply filters
     filtered_df = apply_filter_on_df(
         confusion_matrix_store, crashkind_list, crashtype_list, date_range,
         daytime_range, light_conditions_list, street_conditions_list,
-        streettype_list, uncertainty_range
+        streettype_list, uncertainty_range, selected_stadtteile, lasso_selection
     )
 
     # Step 2: Calculate SHAP-specific data for the selected class
@@ -409,23 +433,27 @@ def plot_crash_location(date_range, crashtype_list, crashkind_list, light_condit
     # Step 6: Build the map figure
     fig = px.scatter_mapbox(
         filtered_df,
-        lat='Latitude', lon='Longitude',
-        zoom=11, height=600,
+        lat='Latitude',
+        lon='Longitude',
+        zoom=11,
+        height=600,
         title=None,
         opacity=.7,
         center={'lat': crash_data.center_lat, 'lon': crash_data.center_long},
         mapbox_style="carto-positron",
         size_max=13,
-        text=filtered_df[selected_toggle_class].map(lambda x: str(x)),
+        text=filtered_df[selected_toggle_class].astype(str),
         hover_data={
             'Datum': True,
+            'Unsicherheits-Score': True,
             'Max_SHAP_Value': True,
-            'Max_SHAP_Percentage': True,  # Show relative percentage in hover data
+            'Max_SHAP_Percentage': True,
             'Unfalltyp_Label': True,
             'Unfallart_Label': True,
             'Lichtverhältnisse_Label': True,
             'Straßenverhältnisse_Label': True,
             'Straßenart_Label': True,
+            'Marker_Size': False,
             'Latitude': False,
             'Longitude': False
         },
@@ -433,6 +461,28 @@ def plot_crash_location(date_range, crashtype_list, crashkind_list, light_condit
         size='Marker_Size',
         color_discrete_map=SHAP_FEATURES_COLOR_MAP,
         category_orders={"Most_Impactful_Feature": FEATURES},  # Fixed order
+    )
+
+    # Modify hovertemplate to avoid displaying unwanted fields
+    fig.update_traces(
+        hovertemplate=(
+            "Datum: %{customdata[0]}<br>"
+            "Unsicherheits-Score: %{customdata[1]}<br>"
+            "Max SHAP Value: %{customdata[2]}<br>"
+            "Max SHAP Percentage: %{customdata[3]}<br>"
+            "Unfalltyp: %{customdata[4]}<br>"
+            "Unfallart: %{customdata[5]}<br>"
+            "Lichtverhältnisse: %{customdata[6]}<br>"
+            "Straßenverhältnisse: %{customdata[7]}<br>"
+            "Straßenart: %{customdata[8]}<extra></extra>"
+        ),
+        customdata=filtered_df[
+            [
+                'Datum', 'Unsicherheits-Score', 'Max_SHAP_Value', 'Max_SHAP_Percentage',
+                'Unfalltyp_Label', 'Unfallart_Label', 'Lichtverhältnisse_Label',
+                'Straßenverhältnisse_Label', 'Straßenart_Label'
+            ]
+        ].values
     )
 
     fig.update_layout(margin={"r": 0, "l": 0, "b": 20},
@@ -445,9 +495,12 @@ def plot_crash_location(date_range, crashtype_list, crashkind_list, light_condit
 
 
 def apply_filter_on_df(confusion_matrix_store, crashkind_list, crashtype_list, date_range, daytime_range,
-                       light_conditions_list, street_conditions_list, streettype_list, uncertainty_range):
+                       light_conditions_list, street_conditions_list, streettype_list, uncertainty_range,
+                       selected_stadtteile, lasso_selection):
     start_date, end_date = unique_dates[date_range[0]], unique_dates[date_range[1]]
     min_uncertainty, max_uncertainty = uncertainty_range
+
+    # Confusion matrix filter
     active_confusion_matrix_filters = confusion_matrix_store.get('filters', [])
     confusion_filter = pd.Series([False] * len(df))
     for af in active_confusion_matrix_filters:
@@ -455,13 +508,15 @@ def apply_filter_on_df(confusion_matrix_store, crashkind_list, crashtype_list, d
                 (df['Unfallklasse Wahr'] == af['wahr']) &
                 (df['Unfallklasse Bestimmt'] == af['bestimmt'])
         )
-    # Filter data based on other filter selections
+
+    # Filter data based on other criteria
     filtered_df = df[
         (df['Unfalltyp_Label'].isin(crashtype_list))
         & (df['Unfallart_Label'].isin(crashkind_list))
         & (df['Straßenverhältnisse_Label'].isin(street_conditions_list))
         & (df['Lichtverhältnisse_Label'].isin(light_conditions_list))
         & (df['Straßenart_Label'].isin(streettype_list))
+        & (df['Stadtteil'].isin(selected_stadtteile))
         & (df['Datum'] >= start_date)
         & (df['Datum'] <= end_date)
         & (df['Unsicherheits-Score'] >= min_uncertainty)
@@ -470,6 +525,16 @@ def apply_filter_on_df(confusion_matrix_store, crashkind_list, crashtype_list, d
         & (df['Stunde'] <= daytime_range[1])
         & confusion_filter
         ]
+
+    # Handle lasso selection
+    if lasso_selection and 'points' in lasso_selection:
+        selected_points = {
+            (point['lat'], point['lon']) for point in lasso_selection['points']
+        }
+        filtered_df = filtered_df[
+            filtered_df.apply(lambda row: (row['Latitude'], row['Longitude']) in selected_points, axis=1)
+        ]
+
     return filtered_df.copy()
 
 
@@ -538,13 +603,16 @@ def toggle(n, playing):
         Input('lightconditions-check-list', 'value'),
         Input('streetconditions-check-list', 'value'),
         Input('streettype-check-list', 'value'),
-        Input('interactive-confusion-matrix', 'clickData')
+        Input('interactive-confusion-matrix', 'clickData'),
+        Input('stadtteile-preset-dropdown', 'value'),
+        Input('mapbox', 'selectedData')
     ],
     [State('confusion-matrix-filters', 'data')]
 )
 def update_confusion_matrix(date_range,
                             uncertainty_range, daytime_range, crashtype_list, crashkind_list,
-                            light_conditions_list, street_conditions_list, streettype_list, click_data, filter_store):
+                            light_conditions_list, street_conditions_list, streettype_list, click_data,
+                            selected_stadtteile, lasso_selection, filter_store):
     active_filters = filter_store.get('filters', [])
     if not active_filters:
         active_filters = [
@@ -567,7 +635,7 @@ def update_confusion_matrix(date_range,
         {'filters': active_filters},
         crashkind_list, crashtype_list, date_range, daytime_range,
         light_conditions_list, street_conditions_list, streettype_list,
-        uncertainty_range
+        uncertainty_range, selected_stadtteile, lasso_selection
     )
 
     # Generate the confusion matrix
@@ -760,11 +828,14 @@ def update_shap_waterfall(crash_clicked_data, target_class, selected_features):
     Input('confusion-matrix-filters', 'data'),
     Input('shap-target-radio-items', 'value'),
     Input('shap-range-slider', 'value'),
-    Input('shap-features-dropdown', 'value')
+    Input('shap-features-dropdown', 'value'),
+    Input('stadtteile-preset-dropdown', 'value'),
+    Input('mapbox', 'selectedData')
 )
 def update_average_shap_waterfall(date_range, crashtype_list, crashkind_list, light_conditions_list,
                                   street_conditions_list, streettype_list, uncertainty_range, daytime_range,
-                                  confusion_matrix_store, target_class, shap_percentage_range, selected_features
+                                  confusion_matrix_store, target_class, shap_percentage_range, selected_features,
+                                  selected_stadtteile, lasso_selection
                                   ):
     """
     Generate a SHAP waterfall plot based on the average SHAP values for the selected target class.
@@ -773,7 +844,7 @@ def update_average_shap_waterfall(date_range, crashtype_list, crashkind_list, li
     filtered_df = apply_filter_on_df(
         confusion_matrix_store, crashkind_list, crashtype_list, date_range,
         daytime_range, light_conditions_list, street_conditions_list,
-        streettype_list, uncertainty_range
+        streettype_list, uncertainty_range, selected_stadtteile, lasso_selection
     )
 
     shap_columns = [col for col in crash_data.df.columns if col.startswith(f"SHAP_{target_class}_")]
@@ -812,7 +883,7 @@ def update_average_shap_waterfall(date_range, crashtype_list, crashkind_list, li
 
     # Filter the SHAP columns by the selected features
     selected_shap_columns = [f"SHAP_{target_class}_{feature}" for feature in selected_features if
-                    f"SHAP_{target_class}_{feature}" in shap_columns]
+                             f"SHAP_{target_class}_{feature}" in shap_columns]
 
     # Compute the average SHAP values and the average base value
     avg_shap_values = filtered_df[selected_shap_columns].mean()
@@ -913,16 +984,18 @@ def update_average_shap_waterfall(date_range, crashtype_list, crashkind_list, li
         Input('uncertainty-score-slider', 'value'),
         Input('daytime-range-slider', 'value'),
         Input('confusion-matrix-filters', 'data'),
+        Input('stadtteile-preset-dropdown', 'value'),  # Add Stadtteile preset input
+        Input('mapbox', 'selectedData'),  # Manual lasso selection
     ]
 )
 def update_shap_slider(shap_target_class, date_range, crashtype_list, crashkind_list, light_conditions_list,
                        street_conditions_list, streettype_list, uncertainty_range, daytime_range,
-                       confusion_matrix_store):
+                       confusion_matrix_store, selected_stadtteile, lasso_selection):
     # Filter the dataset based on the current filters
     filtered_df = apply_filter_on_df(
         confusion_matrix_store, crashkind_list, crashtype_list, date_range,
         daytime_range, light_conditions_list, street_conditions_list,
-        streettype_list, uncertainty_range
+        streettype_list, uncertainty_range, selected_stadtteile, lasso_selection
     )
 
     # Calculate SHAP-specific data for the selected class
@@ -1033,3 +1106,35 @@ def toggle_streetkind_checkbox(checked, options):
     else:
         # When the checkbox is unchecked, deselect all items
         return []
+
+
+@callback(
+    Output('mapbox', 'selectedData'),
+    [Input('stadtteile-preset-dropdown', 'value')],
+)
+def update_lasso_preset(selected_stadtteile):
+    """
+    Generate a lasso preset based on the selected Stadtteile.
+    """
+    if not selected_stadtteile:
+        return None  # No preset applied
+
+    # Filter dataframe for the selected Stadtteile
+    filtered_df = crash_data.df[crash_data.df['Stadtteil'].isin(selected_stadtteile)]
+
+    # Generate lasso coordinates
+    lasso_data = {
+        "lassoPoints": [
+            {"lat": lat, "lon": lon} for lat, lon in zip(filtered_df['Latitude'], filtered_df['Longitude'])
+        ]
+    }
+    return lasso_data
+
+@callback(
+    Output("page-reloader", "href"),
+    [Input("reset-filters-button", "n_clicks")]
+)
+def reload_page(n_clicks):
+    if n_clicks:
+        return "/dashboard"  # Adjust to match the path of your dashboard
+    return dash.no_update
