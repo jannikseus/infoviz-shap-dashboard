@@ -156,9 +156,9 @@ rows = html.Div(
                                     dbc.Button("🛈 Legende", id="open-offcanvas-legend", n_clicks=0,
                                                style={"margin": "5px"}),
                                     dbc.Button("▶⏸ Play/Pause", id="play-button", n_clicks=0, style={"margin": "5px"}),
+                                    dcc.Location(id="page-reloader", refresh=True),
                                     dbc.Button(
-                                        "↺ Reset Filter", id="reset-filters-button", n_clicks=0, color="primary",
-                                        style={"margin": "5px"}
+                                        "↺ Reset Filter", id="reset-filters-button", n_clicks=0, style={"margin": "5px"}
                                     ),
                                 ],
                                 style={"marginLeft": "10px", "marginBottom": "10px"}
@@ -1129,3 +1129,12 @@ def update_lasso_preset(selected_stadtteile):
         ]
     }
     return lasso_data
+
+@callback(
+    Output("page-reloader", "href"),
+    [Input("reset-filters-button", "n_clicks")]
+)
+def reload_page(n_clicks):
+    if n_clicks:
+        return "/dashboard"  # Adjust to match the path of your dashboard
+    return dash.no_update
