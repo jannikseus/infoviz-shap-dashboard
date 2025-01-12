@@ -55,7 +55,22 @@ Sliders simplify filtering large datasets through intuitive numeric ranges. For 
 
 ---
 
-## 4. **SHAP Waterfall Plot**
+## 4. **Districts Dropdown and Lasso Filter**
+### Description:
+A Filter that allows (un-)selecting the specific districts or selected areas of the dataset.
+### Marks:
+- **Dropdown**: Represents the list of districts.
+
+### Channels:
+- **Selection State (Presence/Absence)**: Applied as a binary toggle.
+- **Labels/Text**: Ensure clarity of filter purpose.
+
+### Reasoning:
+The dropdown simplifies the selection of specific districts, focusing on relevant areas for analysis. It enables users to explore district-specific patterns and trends.
+Moreover, for further manual selection, it is also possible to to this areal filtering by using the lasso tool on the map.
+---
+
+## 5. **SHAP Waterfall Plot**
 ### Description:
 A visual breakdown of SHAP values, showing feature contributions to a prediction.
 
@@ -73,7 +88,7 @@ The plot decomposes the decision into visual steps for explainability, emphasizi
 
 ---
 
-## 5. **Time-Based Animation**
+## 6. **Time-Based Animation**
 ### Description:
 Interactive temporal animation controls the progression of events (e.g., crashes over time).
 
@@ -88,7 +103,7 @@ Animations add a temporal lens to static data, illustrating the evolution of eve
 
 ---
 
-## 6. **Filter Controls (Checklist, Toggles)**
+## 7. **Filter Controls (Checklist, Toggles)**
 ### Description:
 Filtering interacts with map and confusion matrix visualizations.
 
