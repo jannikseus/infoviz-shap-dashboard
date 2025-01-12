@@ -28,7 +28,7 @@ slider_marks = {
         'label': str(date.month_name()[:3]) + str(date.year),
         'style': {
             'marginTop': '45px',
-            'transform': 'rotate(90deg) translateX(-50%)',
+            'transform': 'rotate(90deg) translateX(-50%) translateY(140%)',
             'textAlign': 'left',
         }
     } for i, date in enumerate(unique_dates)}
@@ -106,17 +106,17 @@ rows = html.Div(
                         children=[
                             html.H6("SHAP Ziel-Unfallklasse"),
                             dcc.RadioItems(id='shap-target-radio-items',
-                                           options=[{'label': 'Unfallklasse 0 (getötet)', 'value': 0},
-                                                    {'label': 'Unfallklasse 1 (schwerverletzt)', 'value': 1},
-                                                    {'label': 'Unfallklasse 2 (leichtverletzt)', 'value': 2}],
-                                           style={'width': '50%', 'marginTop': '20px', 'marginBottom': '20px'},
+                                           options=[{'label': ' Unfallklasse 0 (getötet)', 'value': 0},
+                                                    {'label': ' Unfallklasse 1 (schwerverletzt)', 'value': 1},
+                                                    {'label': ' Unfallklasse 2 (leichtverletzt)', 'value': 2}],
+                                           style={'width': '80%', 'marginTop': '20px', 'marginBottom': '20px'},
                                            value=0),
                             html.H6("Markiere Klasse Wahr / Bestimmt"),
                             daq.ToggleSwitch(
                                 id='unfallklasse-toggle',
                                 label=['Actual (Wahr)', 'Predicted (Bestimmt)'],  # Toggle labels
                                 value=False,  # Default to "Unfallklasse Wahr"
-                                style={'width': '50%', 'marginTop': '20px', 'marginStart': '10px'}
+                                style={'width': '80%', 'marginTop': '20px'}
                             )
                         ]
                     )
@@ -420,14 +420,6 @@ def plot_crash_location(date_range, crashtype_list, crashkind_list, light_condit
 
     # Step 5: Ensure SHAP values for marker size are positive
     filtered_df['Marker_Size'] = filtered_df['Max_SHAP_Value'].abs()
-
-    # Optional: Normalize sizes for better visualization
-    max_marker_size = 20  # Maximum size of the marker
-    min_marker_size = 5  # Minimum size of the marker
-    # filtered_df['Marker_Size'] = (((filtered_df['Marker_Size'] - filtered_df['Marker_Size'].min())
-    #                                / (filtered_df['Marker_Size'].max() - filtered_df['Marker_Size'].min()))
-    #                               * (max_marker_size - min_marker_size) + min_marker_size)
-
     filtered_df['Marker_Size'] = filtered_df['Max_SHAP_Percentage'] * .13  # scale down [0, 100] range
 
     # Step 6: Build the map figure
@@ -486,11 +478,9 @@ def plot_crash_location(date_range, crashtype_list, crashkind_list, light_condit
     )
 
     fig.update_layout(margin={"r": 0, "l": 0, "b": 20},
-                      legend_title=dict(text="Feature mit höchstem Einfluss (SHAP)"),  # Custom legend title
+                      legend_title=dict(text="Feature mit höchstem<br>relativen Einfluss<br>(SHAP-Wert)"),
                       uirevision='unchanged'  # Ensure the figure is not reset on update
                       )
-    # fig['layout']['uirevision'] = 'unchanged'
-
     return fig
 
 
