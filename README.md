@@ -43,7 +43,7 @@ This repository contains a data visualization project designed to explore, analy
    pip install -r requirements.txt
    ```
 
-4. Ensure that the required dataset is available in `data/` or the path defined in the `data_loader` module.
+4. Ensure that the required dataset is available in `data/` or the path defined in the `data_loader` module if you choose to use a different file.
 
 5. Run the application from repository root:
    ```bash
